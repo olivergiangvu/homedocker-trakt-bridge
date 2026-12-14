@@ -140,3 +140,73 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  publish_v150:
+    # Explicit one-version promotion after full main CI. Never deploy to HomeDocker.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'olivergiangvu/homedocker-trakt-bridge'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check exact accepted candidate and immutable release status
+        id: qualify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git hash-object package.json)" != a521338f7c763d969f6a190ee44c4f09a8c740c6 || "$(git hash-object src/config.mjs)" != 7efef37cef0f7c2a89c13ebf15a394a020f180b6 || "$(git hash-object src/ws-refresh-relay.mjs)" != 715228d5e13dc8ede9d6a12ce7ae8fc14fd46f78 || "$(git hash-object src/watch-state-import-witness.mjs)" != 9cf4ff5cb493b0139ca4aa91c864b8ded0e99124 || "$(git hash-object src/jellyfin-gateway.mjs)" != 5ed885002365d3ed95b8a02a72d1fed3095e6d3e || "$(git hash-object src/index.mjs)" != 39a52029beb48c8e2415948962cbbe9c2db7593b ]]; then
+            echo "Not exact approved v1.5.0 source; no publication."
+            exit 0
+          fi
+          test -s docs/releases/v1.5.0.md
+          if gh release view v1.5.0 >/dev/null 2>&1; then
+            echo "Stable already exists; retain it."
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/v1.5.0 >/dev/null 2>&1; then
+            echo "Existing tag without release; stop for review."
+            exit 1
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Build and smoke-test exact release image
+        if: steps.qualify.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -t ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.5.0 .
+          docker run -d --name bridge-release-check -p 127.0.0.1:17000:7000 -e PUBLIC_BASE_URL=http://127.0.0.1:17000 -e TRAKT_CLIENT_ID=test-client -e TRAKT_CLIENT_SECRET=test-secret -e BRIDGE_SECRET_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef -e ADMIN_KEY=abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789 -e PULL_IDENTITY_MODE=trakt ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.5.0
+          trap 'docker rm -f bridge-release-check >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:17000/health > /tmp/health-v150.json; then break; fi
+            sleep 1
+          done
+          grep -q '"version":"1.5.0"' /tmp/health-v150.json
+          test "$(curl -sS -o /tmp/ready-v150.json -w '%{http_code}' http://127.0.0.1:17000/readiness)" = 503
+          grep -q '"status":"setup_required"' /tmp/ready-v150.json
+      - name: Registry login
+        if: steps.qualify.outputs.publish == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish version-specific image and immutable GitHub release
+        if: steps.qualify.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.5.0
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo "Version-specific registry tag already exists; stop for review."
+            exit 1
+          fi
+          docker push "$image"
+          digest="$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')"
+          test -n "$digest"
+          [[ "$digest" == ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:* ]]
+          cp docs/releases/v1.5.0.md /tmp/v150-release.md
+          printf '\n## Published artifact\n\n`%s`\n\nVersion-specific tag only; existing latest is unchanged.\n' "$digest" >> /tmp/v150-release.md
+          gh release create v1.5.0 --target "$GITHUB_SHA" --title "HomeDocker Trakt Bridge v1.5.0 — Stable" --notes-file /tmp/v150-release.md --latest
