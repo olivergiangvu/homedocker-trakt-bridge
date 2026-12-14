@@ -9,9 +9,9 @@
 
 A self-hosted **Trakt ↔ AIOStreams `watch_state` v2 bridge** for Jellyfin-compatible playback clients. It keeps **Trakt as the canonical watched/resume history** and makes that state available through AIOStreams, without turning secondary tracker histories into competing authorities.
 
-**Current published stable: [v1.4.0 — Unified Gateway](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.4.0)** · Published **20 October 2026** · [Release notes](docs/releases/v1.4.0.md) · [What's changed](CHANGELOG.md)
+**Current published stable: [v1.5.0 — Watch State Freshness](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.5.0)** · Published **14 December 2026** · [Release notes](docs/releases/v1.5.0.md) · [What's changed](CHANGELOG.md)
 
-> **Deployment observation (2026-12-14):** the existing HomeDocker container is running local image `homedocker-trakt-bridge:1.5.0-beta.1`, healthy with zero restarts at the audit snapshot. Candidate source is [beta/watch-state-freshness-v1.5](https://github.com/olivergiangvu/homedocker-trakt-bridge/tree/beta/watch-state-freshness-v1.5), whose package version matches. Exact deployed-source equivalence, Web/Desktop refresh acceptance and stable promotion remain to be verified. The v1.4.0 release remains the published stable and rollback baseline. See [v1.5 in-place qualification](https://github.com/olivergiangvu/homedocker-trakt-bridge/blob/beta/watch-state-freshness-v1.5/docs/V1.5-INPLACE.md).
+> **Deployment observation (2026-12-14):** the existing HomeDocker container runs local `homedocker-trakt-bridge:1.5.0-beta.1`, healthy with zero restarts and three weeks uptime. Package.json and four core runtime modules matched the candidate; the owner accepted the running build. Published v1.5.0 includes optional authenticated WebSocket refresh and import witness, with the existing Gateway/Trakt contracts retained. The new registry image was built and smoke-tested; existing deployment was not changed. See [in-place qualification](docs/V1.5-INPLACE.md).
 
 > **Release ≠ deployment.** A published GitHub tag, a GHCR image, an installed HomeDocker container, an enabled Gateway listener and a client actually routing through that Gateway are independent states. This README describes released capabilities, **not** unverified behavior on every installation.
 
@@ -105,7 +105,7 @@ For exact operating boundaries, see [v1.4 Stable operations](docs/STABLE-V1.4-OP
 
 ## Quick start — new installation
 
-> These instructions are for a **new standalone installation**, not an upgrade of an existing HomeDocker/Portainer production stack. Production operators should use the [verified v1.4 guide](docs/STABLE-V1.4-OPERATIONS.md) instead.
+> These instructions are for a **new standalone installation**, not an upgrade of an existing HomeDocker/Portainer production stack. Production operators should review the [v1.5 in-place guide](docs/V1.5-INPLACE.md) and preserve the existing service/backup instead.
 
 **Prerequisites:** Linux/Docker Engine with Docker Compose, a Trakt API application, AIOStreams supporting `watch_state` v2 and an HTTPS reverse proxy (for example, host nginx).
 
@@ -121,8 +121,8 @@ cp compose.example.yml compose.yml
 **2. Configure `.env` securely**
 
 ```env
-# For a reproducible v1.4.0 install, select the reviewed immutable image:
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:61c28bd22155950cacfd7ac47e5d5259a74e55c5b99c3dc4b63d95be524f2c77
+# For a reproducible v1.5.0 install, select the published, smoke-tested immutable image:
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:88633376b0a46cc32f785d1a4d037c5a222b19f09f0fce1be2386a600fd5d077
 
 PUBLIC_BASE_URL=https://trakt.example.com
 TRAKT_CLIENT_ID=...
@@ -135,7 +135,7 @@ PULL_IDENTITY_MODE=trakt
 JELLYFIN_GATEWAY_ENABLED=false
 ```
 
-Generate private `BRIDGE_SECRET_KEY` and `ADMIN_KEY` values independently with `openssl rand -hex 32`. The `.env.example` file starts with a **mutable `:latest` example**, which is **not** a guarantee of the published v1.4 Stable image; replace that image reference before starting production.
+Generate private `BRIDGE_SECRET_KEY` and `ADMIN_KEY` values independently with `openssl rand -hex 32`. The `.env.example` file starts with a **mutable `:latest` example**, which is **not** the published v1.5.0 image. The release deliberately leaves `latest` unchanged; use the exact digest above.
 
 **3. Start and verify**
 
@@ -183,7 +183,7 @@ For HomeDocker, the old RC2 → v1.4.0 guarded helper is a **one-time, RC2-speci
 | [Architecture](docs/ARCHITECTURE.md) | Reviewing authority, trust boundaries and read/write paths |
 | [Integrations](docs/INTEGRATIONS.md) | Connecting AIOStreams, AIOMetadata and native-Trakt clients |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnosing duplicate history, NextUp, auth and rate limits |
-| [Release notes](docs/releases/v1.4.0.md) / [Changelog](CHANGELOG.md) | What's shipped in v1.4 and earlier |
+| [Release notes](docs/releases/v1.5.0.md) / [Changelog](CHANGELOG.md) | What's shipped in v1.5 and earlier |
 
 Historical v1.3 runbooks, RC qualification records and R23D security experiments are retained for **audit and rollback**. Their old version/HOLD checkpoints are not the current published release status; see the [documentation index](docs/README.md).
 
