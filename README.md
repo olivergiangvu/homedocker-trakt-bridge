@@ -11,6 +11,8 @@ A self-hosted **Trakt ↔ AIOStreams `watch_state` v2 bridge** for Jellyfin-comp
 
 **Current published stable: [v1.4.0 — Unified Gateway](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.4.0)** · Published **20 October 2026** · [Release notes](docs/releases/v1.4.0.md) · [What's changed](CHANGELOG.md)
 
+> **Deployment observation (2026-12-14):** the existing HomeDocker container is running local image `homedocker-trakt-bridge:1.5.0-beta.1`, healthy with zero restarts at the audit snapshot. Candidate source is [beta/watch-state-freshness-v1.5](https://github.com/olivergiangvu/homedocker-trakt-bridge/tree/beta/watch-state-freshness-v1.5), whose package version matches. Exact deployed-source equivalence, Web/Desktop refresh acceptance and stable promotion remain to be verified. The v1.4.0 release remains the published stable and rollback baseline. See [v1.5 in-place qualification](https://github.com/olivergiangvu/homedocker-trakt-bridge/blob/beta/watch-state-freshness-v1.5/docs/V1.5-INPLACE.md).
+
 > **Release ≠ deployment.** A published GitHub tag, a GHCR image, an installed HomeDocker container, an enabled Gateway listener and a client actually routing through that Gateway are independent states. This README describes released capabilities, **not** unverified behavior on every installation.
 
 [**Quick start**](#quick-start--new-installation) · [**v1.4 Gateway**](#v14-unified-gateway) · [**How it works**](#architecture) · [**Production operations**](docs/STABLE-V1.4-OPERATIONS.md) · [**Full documentation**](docs/README.md)
