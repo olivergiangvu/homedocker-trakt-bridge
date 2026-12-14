@@ -1,132 +1,81 @@
-# Setup
+# Install HomeDocker Trakt Bridge v1.5.0
 
-This guide covers a fresh production deployment.
+[Home](../README.md) · [Configuration](CONFIGURATION.md) · [Operations](OPERATIONS.md)
 
-## Requirements
+## 1. Prepare
 
-- Docker Engine + Docker Compose
-- a Trakt API application
-- an HTTPS reverse proxy
-- AIOStreams with `watch_state` v2 support
-
-The container listens on port `7000`; the provided Compose file binds it to `127.0.0.1` so HTTPS can be terminated by the host reverse proxy.
-
-## 1. Prepare the files
+You need Docker Engine and Compose on Linux, an existing AIOStreams installation supporting watch_state v2, a Trakt account/API application and a trusted HTTPS reverse proxy. This guide is for a **new installation**; use Operations for upgrades.
 
 ```bash
-git clone https://github.com/olivergiangvu/homedocker-trakt-bridge.git
+git clone --branch v1.5.0 https://github.com/olivergiangvu/homedocker-trakt-bridge.git
 cd homedocker-trakt-bridge
-
 cp .env.example .env
+chmod 600 .env
 cp compose.example.yml compose.yml
+nano .env
 ```
 
-## 2. Configure the bridge
+## 2. Configure
 
-Edit `.env` and set at least:
+Create or review your application at [Trakt API apps](https://app.trakt.tv/settings/apps/api). Use its own client ID and secret. Set these values privately:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:latest
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:88633376b0a46cc32f785d1a4d037c5a222b19f09f0fce1be2386a600fd5d077
 PUBLIC_BASE_URL=https://trakt.example.com
-TRAKT_CLIENT_ID=...
-TRAKT_CLIENT_SECRET=...
-BRIDGE_SECRET_KEY=...
-ADMIN_KEY=...
+TRAKT_CLIENT_ID=YOUR_CLIENT_ID
+TRAKT_CLIENT_SECRET=YOUR_CLIENT_SECRET
+BRIDGE_SECRET_KEY=YOUR_FIRST_RANDOM_SECRET
+ADMIN_KEY=YOUR_SECOND_RANDOM_SECRET
 PULL_IDENTITY_MODE=trakt
+JELLYFIN_GATEWAY_ENABLED=false
 ```
 
-Generate strong local secrets with:
+Generate the two secrets independently with openssl rand -hex 32. Use your actual HTTPS origin and match the OAuth redirect configuration to the Bridge callback shown by setup. Keep all other defaults initially. The GHCR image is public; latest is not the v1.5.0 pin.
+
+## 3. Start
 
 ```bash
-openssl rand -hex 32
-```
-
-Keep `BRIDGE_SECRET_KEY` with your database backup; it is required to decrypt stored Trakt OAuth tokens after a restore.
-
-The GHCR package is public, so a normal install does not require `docker login ghcr.io`.
-
-For long-lived production installs, pin `TRAKT_BRIDGE_IMAGE` to a release tag or immutable digest instead of `latest`. See [Configuration](CONFIGURATION.md).
-
-## 3. Start the container
-
-```bash
+docker compose config -q
 docker compose pull
 docker compose up -d
-```
-
-Verify the process:
-
-```bash
+docker compose ps
 curl -fsS http://127.0.0.1:7000/health
 ```
 
+The Bridge backend is loopback-only. Health should report version 1.5.0.
+
 ## 4. Configure HTTPS
 
-Point your reverse proxy at:
+Point your host reverse proxy's dedicated trusted HTTPS hostname at http://127.0.0.1:7000. Preserve the correct host and forwarded HTTPS scheme. For host nginx, a typical proxy location is:
 
-```text
-http://127.0.0.1:7000
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:7000;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
 ```
 
-`PUBLIC_BASE_URL` must match the externally reachable HTTPS URL exactly enough for Trakt OAuth callbacks and AIOStreams access.
-
-Do not expose port `7000` directly to the Internet.
+Use your own TLS certificate, test nginx -t before reload and ensure PUBLIC_BASE_URL matches the reachable external origin. A containerized proxy requires a separate verified host route. Never directly expose port 7000. Keep token-bearing URLs out of access logs and avoid sharing screenshots of setup.
 
 ## 5. Connect Trakt
 
-Open:
-
-```text
-https://your-domain/setup?key=<ADMIN_KEY>
-```
-
-Create a profile if needed and connect Trakt through OAuth.
-
-After connection, verify:
+Open https://YOUR-HOST/setup?key=YOUR_ADMIN_KEY privately. Create a profile if needed and complete Trakt authorization. Verify:
 
 ```bash
 curl -fsS http://127.0.0.1:7000/readiness
 ```
 
-A configured instance should return HTTP `200` with `ready=true`.
+A configured instance should report ready=true. Before a profile is connected, readiness may be 503.
 
-## 6. Add the bridge to AIOStreams
+## 6. Connect AIOStreams
 
-Open the profile dashboard. The **AIOStreams Connection** card shows a profile-specific **Manifest URL**.
+In the profile dashboard, find **AIOStreams Connection → Manifest URL**, click Copy and install that private URL in AIOStreams. Wait for the first authoritative sync. Keep Trakt as the single external watched/resume read authority; for AIOMetadata sharing the same ecosystem, see [Integrations](INTEGRATIONS.md) and the This server only tracker setting.
 
-1. Click **Copy**.
-2. Add the URL to AIOStreams.
-3. Allow the first authoritative sync to complete.
+Open a client and check a known watched title and resume position. Do not add another writer to the same history just to test synchronization.
 
-Treat the manifest URL as a credential.
+## Optional features
 
-## 7. Recommended authority model
+Start with the core Bridge. For NextUp/refresh features, review [Gateway setup](V1.5-INPLACE.md) and [Configuration](CONFIGURATION.md). Keep the listener and notify flags off until the user/profile mapping and exact routes are verified. Never point a whole client at Gateway port 7101.
 
-For clients that may also use native Trakt:
-
-```env
-PULL_IDENTITY_MODE=trakt
-```
-
-If AIOMetadata is connected to the same Jellyfin-compatible ecosystem, set its Jellyfin user to:
-
-```text
-Trackers = This server only
-```
-
-This keeps Trakt as the single external watched/resume read authority while still allowing enabled secondary-tracker writes.
-
-## 8. Verify the client experience
-
-Check the dashboard for:
-
-- Trakt connected
-- Healthy status
-- a completed authoritative sync
-- no current active errors
-
-Then open your Jellyfin-compatible client through AIOStreams and confirm that watched/resume state appears correctly.
-
-For production, also record the image tag or exact digest you deployed so rollback remains deterministic.
-
-Next: [Configuration](CONFIGURATION.md) · [Operations](OPERATIONS.md) · [Troubleshooting](TROUBLESHOOTING.md)
+Next: [Operations](OPERATIONS.md) · [Troubleshooting](TROUBLESHOOTING.md).

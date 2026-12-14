@@ -2,6 +2,12 @@
 
 All notable changes to HomeDocker Trakt Bridge are documented here.
 
+## [1.5.0] - 2026-12-14
+
+- Owner accepted the audited running v1.5.0-beta.1, and consolidated CI passed. Published [v1.5.0](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.5.0) with a smoke-tested version-specific GHCR image `sha256:88633376b0a46cc32f785d1a4d037c5a222b19f09f0fce1be2386a600fd5d077`; mutable `latest` unchanged.
+- Optional read-only AIO import witness and authenticated WebSocket refresh relay, with public default off. Preserve one Bridge service, one writer, existing NextUp Gateway, scrobble/resume safeguards and read-only AIO data mount.
+- Existing HomeDocker runtime and nginx/DB untouched. See [release notes](docs/releases/v1.5.0.md) and [in-place guide](docs/V1.5-INPLACE.md).
+
 ## [1.4.0] - 2026-10-20
 
 ### Stable release — one Trakt Bridge with bounded read-only Gateway
