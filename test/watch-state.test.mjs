@@ -39,9 +39,20 @@ test('played stop maps to Trakt stop', () => {
   assert.equal(plan.action, 'stop');
 });
 
-test('sub-1% start, pause and unfinished stop are ignored before Trakt', () => {
+test('fresh episode start preserves actual zero and sub-1% progress', () => {
+  for (const [positionMs, progress] of [[0, 0], [500, 0.5], [1000, 1], [49405, 49.405]]) {
+    const plan = planEvent({ event: 'start', positionMs, durationMs: 100000 });
+    assert.equal(plan.kind, 'scrobble');
+    assert.equal(plan.action, 'start');
+    assert.ok(Math.abs(plan.progress - progress) < 1e-9);
+  }
+  assert.deepEqual(planEvent({ event: 'start', positionMs: null, durationMs: 100000 }), { kind: 'ignore', reason: 'invalid_start_position' });
+  assert.deepEqual(planEvent({ event: 'start', positionMs: -1, durationMs: 100000 }), { kind: 'ignore', reason: 'invalid_start_position' });
+  assert.deepEqual(planEvent({ event: 'start', positionMs: 0 }), { kind: 'ignore', reason: 'duration_unknown' });
+});
+
+test('sub-1% pause and unfinished stop are ignored before Trakt', () => {
   for (const event of [
-    { event: 'start', positionMs: 0, durationMs: 100000 },
     { event: 'pause', positionMs: 500, durationMs: 100000 },
     { event: 'stop', positionMs: 500, durationMs: 100000, played: false },
   ]) {
