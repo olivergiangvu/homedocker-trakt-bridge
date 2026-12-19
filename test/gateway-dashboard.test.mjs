@@ -207,7 +207,23 @@ test('existing admin and per-profile HTML pages render integrated gateway panel'
   const admin = await fetch(base + '/setup?key='
     + encodeURIComponent(config.adminKey));
   assert.equal(admin.status, 200);
-  const adminHtml = await admin.text();
+  const disabledAdminHtml = await admin.text();
+  assert.doesNotMatch(disabledAdminHtml, /id="aio-identity-gateway"/);
+  assert.doesNotMatch(disabledAdminHtml, /Jellyfin Identity Gateway/);
+  const disabledProfile = await fetch(base + '/u/' + OWNER + '/setup?key='
+    + encodeURIComponent(deriveProfileKey(config.bridgeSecret, 'setup', OWNER)));
+  assert.equal(disabledProfile.status, 200);
+  const disabledProfileHtml = await disabledProfile.text();
+  assert.doesNotMatch(disabledProfileHtml, /href="#aio-identity-gateway"/);
+  assert.doesNotMatch(disabledProfileHtml, /id="aio-identity-gateway"/);
+  assert.match(disabledProfileHtml, /Sync health/);
+  assert.match(disabledProfileHtml, /Recent events/);
+
+  // Other deployments can still opt in to the backwards-compatible gateway.
+  config.jellyfinGatewayEnabled = true;
+  const enabledAdmin = await fetch(base + '/setup?key=' + encodeURIComponent(config.adminKey));
+  assert.equal(enabledAdmin.status, 200);
+  const adminHtml = await enabledAdmin.text();
   assert.match(adminHtml, /Jellyfin Identity Gateway/);
   assert.match(adminHtml, /v1\.4 target/);
   assert.match(adminHtml, /Verified alias groups/);

@@ -83,7 +83,11 @@ export function planEvent(event) {
     case 'start': {
       const progress = progressPercent(event);
       if (progress == null) return { kind: 'ignore', reason: 'duration_unknown' };
-      if (belowTraktScrobbleMinimum(progress)) return { kind: 'ignore', reason: 'progress_below_trakt_minimum' };
+      // A new episode starts at its actual position, often 0%. The minimum
+      // protects persisted resume/stop semantics, not live start announcements.
+      // Never fabricate 1% or synthesize a position from a missing value.
+      if (event.positionMs == null || !Number.isFinite(Number(event.positionMs)) || Number(event.positionMs) < 0)
+        return { kind: 'ignore', reason: 'invalid_start_position' };
       return { kind: 'scrobble', action: 'start', progress };
     }
     case 'pause': {
