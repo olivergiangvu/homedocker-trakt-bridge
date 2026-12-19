@@ -7,6 +7,9 @@
 import { escapeHtml } from './html.mjs';
 
 export function renderUnifiedGatewayPanel(status, { diagnosticsUrl = null, controlUrl = null, compact = false } = {}) {
+  // Deployment-level OFF is not a runtime toggle. Hide the entire legacy
+  // panel in both admin and profile dashboards; enabled deployments keep it.
+  if (status.enabled !== true) return '';
   const s = value => escapeHtml(value ?? '—');
   const metric = key => s(status.telemetry?.[key] ?? '—');
   const listening = status.listening === true;
