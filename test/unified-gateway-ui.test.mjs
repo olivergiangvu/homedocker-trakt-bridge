@@ -51,16 +51,14 @@ test('Gateway panel escapes diagnostic URL and never adds mutating controls', ()
   assert.match(html, /Read-only JSON diagnostics/);
 });
 
-test('disabled panel says OFF, not running nor client qualified', () => {
-  const html = renderUnifiedGatewayPanel(status({
-    state: 'disabled', enabled: false, listening: false,
-    telemetry: null, userMappingConfigured: false,
-  }), { compact: true });
-  assert.match(html, /Not provisioned/);
-  assert.match(html, /Not listening/);
-  assert.match(html, /Not confirmed/);
-  assert.match(html, /—/);
-  assert.ok(!html.includes('Listener only · client route unverified'));
+test('deployment-disabled gateway is absent from both dashboard variants', () => {
+  for (const compact of [false, true]) {
+    const html = renderUnifiedGatewayPanel(status({
+      state: 'disabled', enabled: false, listening: false,
+      telemetry: null, userMappingConfigured: false,
+    }), { compact, controlUrl: '/gateway/filter', diagnosticsUrl: '/gateway/status.json' });
+    assert.equal(html, '');
+  }
 });
 
 test('status JSON exposes paging safety without leaking user, profile or tokens', () => {

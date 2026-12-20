@@ -584,7 +584,7 @@ function renderProfile(res, { config, db, gateway }, profileId, setupKey, eventF
   // Do not send a profile setup key in Referer; only the origin is needed.
   res.setHeader('Referrer-Policy', 'strict-origin');
   return sendHtml(res, 200, page(`${p.name} - Trakt Bridge`, `
-    <div class="row unified-nav" aria-label="Profile sections"><a href="#aio-identity-gateway">Gateway</a><a href="#unified-sync-health">Sync health</a><a href="#unified-recent-events">Recent events</a></div>
+    <div class="row unified-nav" aria-label="Profile sections">${gatewayStatus.enabled === true ? '<a href="#aio-identity-gateway">Gateway</a>' : ''}<a href="#unified-sync-health">Sync health</a><a href="#unified-recent-events">Recent events</a></div>
     <div class="card hero">
       <div class="row"><h1 style="margin-right:auto">${escapeHtml(p.name)}</h1><span class="badge">v${APP_VERSION}</span><span class="badge ${healthy ? 'ok' : 'warn'}">${healthy ? 'Healthy' : 'Attention'}</span></div>
       <div class="hero-meta"><span class="${connected ? 'ok' : 'bad'}">● ${connected ? 'Trakt connected' : 'Trakt disconnected'}</span><span class="muted">·</span><span class="muted">AIOStreams watch_state v2</span></div>
