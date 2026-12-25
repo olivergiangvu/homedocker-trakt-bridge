@@ -2,12 +2,13 @@
 
 Keep watched history, resume progress and watchlists in sync between AIOStreams and Trakt. Use Trakt as the canonical history while continuing to watch in your preferred Jellyfin-compatible client.
 
-[![Stable](https://img.shields.io/badge/Stable-v1.5.0-blue)](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.5.0) [![CI](https://github.com/olivergiangvu/homedocker-trakt-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/olivergiangvu/homedocker-trakt-bridge/actions/workflows/ci.yml)
+[![Stable](https://img.shields.io/badge/Stable-v1.6.0-blue)](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.6.0) [![CI](https://github.com/olivergiangvu/homedocker-trakt-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/olivergiangvu/homedocker-trakt-bridge/actions/workflows/ci.yml)
 
-[Install](docs/SETUP.md) · [Configuration](docs/CONFIGURATION.md) · [Operations](docs/OPERATIONS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Release notes](docs/releases/v1.5.0.md)
+[Install](docs/SETUP.md) · [Configuration](docs/CONFIGURATION.md) · [Operations](docs/OPERATIONS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Release notes](docs/releases/v1.6.0.md)
 
 ## Features
 
+- [Native episode identity and resume audit](docs/identity-v160.md), both opt-in.
 - Trakt watched history, resume, scrobbling and watchlist integration using AIOStreams watch_state v2.
 - OAuth account profiles, dashboard and delivery diagnostics.
 - Retry and deduplication guards for playback/history events.
@@ -28,7 +29,7 @@ flowchart LR
 **Requirements:** Linux with Docker Compose, a Trakt API application, existing AIOStreams and an HTTPS reverse proxy.
 
 ```bash
-git clone --branch v1.5.0 https://github.com/olivergiangvu/homedocker-trakt-bridge.git
+git clone --branch v1.6.0 https://github.com/olivergiangvu/homedocker-trakt-bridge.git
 cd homedocker-trakt-bridge
 cp .env.example .env
 chmod 600 .env
@@ -38,7 +39,7 @@ cp compose.example.yml compose.yml
 Edit .env with your own Trakt app credentials, HTTPS origin and independent generated secrets. Set the image to the stable version explicitly:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.5.0
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.0
 ```
 
 ```bash
@@ -48,7 +49,7 @@ docker compose up -d
 curl -fsS http://127.0.0.1:7000/health
 ```
 
-Follow [Setup](docs/SETUP.md) to configure HTTPS, connect Trakt and copy your profile's private addon manifest into AIOStreams. Use the immutable digest in that guide for reproducible deployments; latest is not updated by this release.
+Follow [Setup](docs/SETUP.md) to configure HTTPS, connect Trakt and copy your profile's private addon manifest into AIOStreams. Pin the published v1.6.0 image digest for reproducible deployments.
 
 ## Everyday use
 

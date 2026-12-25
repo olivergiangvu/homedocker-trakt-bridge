@@ -2,6 +2,10 @@
 
 All notable changes to HomeDocker Trakt Bridge are documented here.
 
+## [1.6.0] - 2026-12-25
+
+- [Native episode identity and resume audit](docs/releases/v1.6.0.md) run inside the Bridge. Both features are opt-in. Identity checks follow confirmed playback and require Continue Watching evidence.
+
 ## [1.5.0] - 2026-12-14
 
 - Owner accepted the audited running v1.5.0-beta.1, and consolidated CI passed. Published [v1.5.0](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.5.0) with a smoke-tested version-specific GHCR image `sha256:88633376b0a46cc32f785d1a4d037c5a222b19f09f0fce1be2386a600fd5d077`; mutable `latest` unchanged.

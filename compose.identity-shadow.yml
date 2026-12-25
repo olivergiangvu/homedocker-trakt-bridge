@@ -1,0 +1,13 @@
+services:
+  trakt-bridge:
+    image: homedocker-trakt-bridge:1.6.0
+    pull_policy: never
+    environment:
+      IDENTITY_MODE: shadow
+      RESUME_AUDIT: "true"
+      AIO_DB_PATH: /aio-data/db.sqlite
+      JELLYFIN_GATEWAY_ENABLED: "false"
+      AIO_RECONCILER_MODE: "off"
+    volumes:
+      - /var/lib/docker/volumes/aiostreams_data/_data:/aio-data:ro
+      - /etc/homedocker-identity-160:/run/identity:ro

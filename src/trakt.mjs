@@ -397,6 +397,8 @@ export class TraktClient {
       this.requestAllPages(profileId, '/sync/playback/episodes?extended=full', { limit: 100 }),
     ]);
 
+    try { this.monitor?.pull(profileId, moviePlayback, episodePlayback); }
+    catch { console.warn('resume-audit: observation unavailable'); }
     const identityVersion = pullIdentityMode === 'aiostreams'
       ? `mode:aiostreams:${identityAliasVersion(aliases)}`
       : 'mode:trakt';
@@ -634,6 +636,8 @@ export class TraktClient {
       );
       const scrobbleResult = response.data;
       const canonicalMedia = mediaFromScrobbleResponse(target, scrobbleResult);
+      try { this.monitor?.sent(profileId, event, canonicalMedia, response, progress, plan.action); }
+      catch { console.warn('resume-audit: scrobble observation unavailable'); }
 
       // Preserve the canonical watermark when Trakt gives us canonical ids back,
       // but never block the hot path on a metadata resolver.
