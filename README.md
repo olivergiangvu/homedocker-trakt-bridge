@@ -6,6 +6,10 @@ Keep watched history, resume progress and watchlists in sync between AIOStreams 
 
 [Install](docs/SETUP.md) · [Configuration](docs/CONFIGURATION.md) · [Operations](docs/OPERATIONS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Release notes](docs/releases/v1.6.0.md)
 
+## v1.6.3 candidate
+
+[Read-only duplicate detection](docs/releases/v1.6.3.md) checks the AIO Next Up shelf after completion. Use `IDENTITY_MODE=detect` to log evidence and keep standard imports.
+
 ## v1.6.2 candidate
 
 [Optional Next Up deduplication](docs/releases/v1.6.2.md) runs on Bridge imports with AIOStreams mounted read-only.

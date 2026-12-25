@@ -1,3 +1,4 @@
+import { historyDetection } from './history-detection.mjs';
 import { proofFor } from './import-identity.mjs';
 import { parentPort, workerData } from 'node:worker_threads';
 import { readFileSync } from 'node:fs';
@@ -38,7 +39,7 @@ export async function visible(job, api, evidence = []) {
     if (!fields.imdb && !fields.tmdb && !fields.tvdb) continue;
     const keys = providers(fields);
     for (const m of matches.filter(m=>m.SeriesId===r.Id)) {
-      evidence.push({series:r.Id,season:m.ParentIndexNumber,episode:m.IndexNumber,keys});
+      evidence.push({series:r.Id,season:m.ParentIndexNumber,episode:m.IndexNumber,keys,played:m.UserData?.Played,ticks:m.UserData?.PlaybackPositionTicks});
     }
     candidates.push({ keys, active: matches.some(m => m.SeriesId === r.Id), name: related.find(m => m.SeriesId === r.Id)?.SeriesName });
   }
@@ -75,6 +76,17 @@ export async function run(job, config, valid, signal, directory = '/run/identity
   const first = inspect(config.path,job,keys,baseline);
   guard(valid(),'expired');
   const result = { mode:first.mode, candidates:first.pairs.length, written:0 };
+  if (config.mode === 'detect') {
+    const firstResult=historyDetection(job,keys,evidence,first);
+    if (firstResult.status!=='duplicate_detected') return firstResult;
+    const second=[];
+    const checked=await visible(job,api,second);
+    guard(valid() && JSON.stringify(checked)===JSON.stringify(peers) &&
+      JSON.stringify(second)===JSON.stringify(evidence),'changed_cw');
+    const last=inspect(config.path,job,keys,baseline);
+    guard(valid() && JSON.stringify(last.current)===JSON.stringify(first.current),'changed');
+    return historyDetection(job,keys,second,last);
+  }
   if (config.mode === 'project' && !job.ms) {
     const proof=proofFor(job,keys,evidence,first);
     if (proof) {
@@ -98,7 +110,7 @@ export async function run(job, config, valid, signal, directory = '/run/identity
 if (parentPort && workerData?.identity) {
   // The running worker can only inspect candidates. Treat storage faults as
   // a local circuit breaker. Normal sync and resume audit stay online.
-  const runtime = { ...workerData, mode:workerData.mode==='project'?'project':'shadow' };
+  const runtime = { ...workerData, mode:['project','detect'].includes(workerData.mode)?workerData.mode:'shadow' };
   let previous;
   let storageFault = false;
   parentPort.on('message', async job => {
@@ -113,6 +125,9 @@ if (parentPort && workerData?.identity) {
         await delay(wait,undefined,{signal});
         if (!valid()) return;
         const result = await run(job,runtime,valid,signal);
+        // Two bounded retries for delayed imports on this event only.
+        if (runtime.mode==='detect' && [1200,4000].includes(wait) &&
+            (result.status==='single' || result.reason==='ambiguous_anchors')) continue;
         parentPort.postMessage({serial:job.serial,...result});
         return;
       } catch (err) {

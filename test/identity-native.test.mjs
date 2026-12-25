@@ -165,3 +165,24 @@ test('project verifies duplicate CW twice without touching SQLite',async t=>{
   assert.equal(queries,2);
   assert.deepEqual(read(),before);
 });
+
+test('detect reads two history-driven Next Up cards without a Trakt progress hint',async t=>{
+  const {dir,path,db}=fixture(t);
+  db.exec('UPDATE watch_state SET position_ms=0 WHERE episode=9');
+  const before=db.prepare('SELECT * FROM watch_state').all();
+  const series=['a'.repeat(32),'b'.repeat(32)];
+  let checks=0, change=false;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/Items')return Response.json({Items:series.map((Id,i)=>({Type:'Series',Id,ProviderIds:i?{Tmdb:101}:{Imdb:ids.imdb}}))});
+    assert.equal(url.pathname,'/Shows/NextUp');
+    checks++;
+    return Response.json({Items:series.map(SeriesId=>({SeriesId,Type:'Episode',ParentIndexNumber:2,IndexNumber:10,
+      UserData:{Played:false,PlaybackPositionTicks:change && checks===4?1:0}}))});
+  });
+  const execute=()=>run({...job,ms:0},{mode:'detect',path,dataDir:dir},()=>true,new AbortController().signal,dir);
+  assert.deepEqual(await execute(),{phase:'history_cw',status:'duplicate_detected',cards:2,season:2,episode:10,written:0});
+  change=true;
+  await assert.rejects(execute(),/changed_cw/);
+  assert.equal(checks,4);
+  assert.deepEqual(db.prepare('SELECT * FROM watch_state').all(),before);
+});

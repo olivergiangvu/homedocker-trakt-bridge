@@ -12,7 +12,7 @@ export function playbackMonitor(config, db, emit = row => console.log(JSON.strin
   const signature = (...parts) => createHmac('sha256',config.bridgeSecret).update(JSON.stringify(parts)).digest('hex').slice(0,24);
   const log = row => emit({ component:'resume-audit', ...row });
   let worker, pending;
-  if (['shadow','apply','project'].includes(mode)) {
+  if (['shadow','apply','project','detect'].includes(mode)) {
     worker = new Worker(new URL('./identity-worker.mjs',import.meta.url), { workerData:{
       identity:true, mode, generation, client:config.traktClientId, path:config.aioDbPath, dataDir:config.dataDir,
     }});
@@ -22,6 +22,7 @@ export function playbackMonitor(config, db, emit = row => console.log(JSON.strin
         try { saveProof(db,pending.profile,proof); row.projection='verified'; }
         catch { row.hold='projection_cache'; }
       }
+      if (mode==='detect' && row.serial===pending?.serial) row.ref=pending.ref;
       emit({component:'identity',policy:mode,...row});
     });
     worker.on('error', () => emit({component:'identity',hold:'worker_error'}));
@@ -63,7 +64,7 @@ export function playbackMonitor(config, db, emit = row => console.log(JSON.strin
       if (!worker || !success || !ref || kind !== 'episode' || !media.show?.ids?.trakt ||
           season !== Number(event.season) || episode !== Number(event.episode) ||
           !Number.isSafeInteger(season) || !Number.isSafeInteger(episode) || season <= 0 || episode <= 0) return;
-      if (mode==='project' && (response.data?.action!=='scrobble' || event.played!==true)) return;
+      if (['project','detect'].includes(mode) && (response.data?.action!=='scrobble' || event.played!==true)) return;
       const at = unixSeconds(event.at)*1000;
       if (!Number.isFinite(at) || Date.now()-at > 90000 || at > Date.now()+2000) return;
       const ms = response.data?.action === 'scrobble' && event.played === true ? 0 : Number(event.positionMs);
@@ -76,7 +77,7 @@ export function playbackMonitor(config, db, emit = row => console.log(JSON.strin
       }
       const source = String(event.metaId || representableMetaIds(event.ids)[0] || '').replace(/^tch:series:/,'tmdb:');
       const serial = Atomics.load(generation,0);
-      pending={serial,profile};
+      pending={serial,profile,ref};
       worker.postMessage({ serial, profile, at, ms, season, episode, source, ids:media.show.ids, graph });
       emit({component:'identity',policy:mode,serial,ref,season,episode,phase:'queued'});
     }
