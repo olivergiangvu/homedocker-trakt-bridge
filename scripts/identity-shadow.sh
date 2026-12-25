@@ -29,21 +29,57 @@ sudo docker run --rm --network none -v "$dir/scripts:/app/scripts:ro" \
 label() { sudo docker inspect -f "{{ index .Config.Labels \"com.docker.compose.$1\" }}" "$cid"; }
 project=$(label project)
 file=$(label project.config_files)
-[[ $project == homedocker-trakt-bridge && $(label service) == trakt-bridge && $file == /* && $file != *,* && -f $file && -r $file ]] || { echo 'HOLD use original stack manager'; exit 1; }
-if systemctl is-active --quiet hd-identity44.service; then echo 'RC4.4-D writer retained'; else echo 'HOLD check original writer'; exit 1; fi
-old=$(sudo docker inspect -f '{{.Image}}' "$cid")
-sudo docker image tag "$old" "homedocker-trakt-bridge:before-${cid}"
-base=(sudo docker compose -p "$project" -f "$file")
+work=$(label project.working_dir)
+envfiles=$(label project.environment_file)
+hold() { echo "HOLD $*" >&2; exit 1; }
+[[ $project == homedocker-trakt-bridge && $(label service) == trakt-bridge ]] || hold 'unexpected project/service'
+printf 'Compose working dir %s\nCompose files %s\n' "$work" "$file"
+[[ $work == /* && $work != /data/compose/* ]] && sudo test -d "$work" || hold 'working directory unavailable or managed by Portainer'
+[[ -n $file && $file != *, && $file != ,* && $file != *,,* ]] || hold 'missing Compose file list'
+base=(sudo docker compose -p "$project" --project-directory "$work")
+if [[ -n $envfiles && $envfiles != '<no value>' ]]; then
+  IFS=, read -ra envpaths <<< "$envfiles"
+  for path in "${envpaths[@]}"; do
+    [[ $path == /* ]] && sudo test -f "$path" && sudo test -r "$path" || hold 'environment file unavailable'
+    base+=(--env-file "$path")
+  done
+fi
+IFS=, read -ra files <<< "$file"
+for path in "${files[@]}"; do
+  [[ $path == /* && $path != /data/compose/* ]] && sudo test -f "$path" && sudo test -r "$path" || hold "Compose file unavailable: $path"
+  [[ $path != */compose.identity-shadow.yml ]] || hold 'shadow overlay already present, check running version'
+  base+=(-f "$path")
+done
+systemctl is-active --quiet hd-identity44.service || hold 'check original writer'
+sudo docker exec "$cid" node -e 'if(require("./package.json").version!=="1.5.1") process.exit(1)' || hold 'unexpected base version'
 target=("${base[@]}" -f "$dir/compose.identity-shadow.yml")
 "${target[@]}" config -q
 "${target[@]}" config --format json | python3 -c '
-import json,sys
-service=json.load(sys.stdin)["services"]["trakt-bridge"]
+import json,subprocess,sys
+def require(ok,why):
+    if not ok: raise SystemExit("HOLD "+why)
+doc=json.load(sys.stdin)
+service=doc["services"]["trakt-bridge"]
+live=json.loads(subprocess.check_output(["sudo","docker","inspect",sys.argv[1]]))[0]
 mounts={m["target"]:m for m in service["volumes"]}
-if not (mounts["/aio-data"].get("read_only") and mounts["/run/identity"].get("read_only") and
-        mounts["/app/data"]["source"]=="trakt_bridge_data" and service["environment"]["IDENTITY_MODE"]=="shadow"):
-    raise SystemExit("HOLD unexpected mounts or mode")
-'
+env=service["environment"]
+require(service["image"]=="homedocker-trakt-bridge:1.6.0-rc.1" and
+        env["IDENTITY_MODE"]=="shadow" and env["RESUME_AUDIT"]=="true" and
+        env["JELLYFIN_GATEWAY_ENABLED"]=="false","unexpected image or mode")
+require(mounts["/aio-data"].get("read_only") and mounts["/run/identity"].get("read_only")
+        and mounts["/aio-data"]["source"]=="/var/lib/docker/volumes/aiostreams_data/_data"
+        and mounts["/run/identity"]["source"]=="/etc/homedocker-identity-160","unsafe mounts")
+data=mounts["/app/data"]
+require(data["type"]=="volume" and not data.get("read_only") and
+        doc["volumes"][data["source"]]["name"]=="homedocker-trakt-bridge_trakt_bridge_data","wrong data volume")
+old=dict(s.split("=",1) for s in live["Config"]["Env"] if "=" in s)
+for k in ["PUBLIC_BASE_URL","TRAKT_CLIENT_ID","TRAKT_CLIENT_SECRET","BRIDGE_SECRET_KEY","ADMIN_KEY"]:
+    require(old.get(k) and old[k]==env.get(k),"runtime mismatch "+k)
+require(old.get("JELLYFIN_GATEWAY_ENABLED","false").lower() in ("false","0","off"),"gateway active")
+print("PASS Compose project, read-only mounts, data volume and Bridge credentials")
+' "$cid"
+old=$(sudo docker inspect -f '{{.Image}}' "$cid")
+sudo docker image tag "$old" "homedocker-trakt-bridge:before-${cid}"
 backup=$(sudo mktemp -d /var/backups/bridge-160.XXXXXXXX)
 sudo python3 - "$backup" <<'PY'
 import sqlite3,sys
@@ -59,5 +95,15 @@ rollback() { "${base[@]}" -f "$backup/rollback.yml" up -d --no-deps --no-build -
 trap rollback ERR
 "${target[@]}" up -d --no-deps --no-build --pull never --wait --wait-timeout 100 trakt-bridge
 "${target[@]}" exec -T trakt-bridge node -e 'if(process.env.IDENTITY_MODE!=="shadow"||require("./package.json").version!=="1.6.0-rc.1")process.exit(1)'
+new=$("${target[@]}" ps -q trakt-bridge)
+sudo docker inspect "$new" | python3 -c '
+import json,sys
+c,=json.load(sys.stdin)
+mounts={v["Destination"]:v for v in c["Mounts"]}
+if (c["State"]["Health"]["Status"]!="healthy" or mounts["/aio-data"]["RW"]
+    or mounts["/run/identity"]["RW"] or mounts["/app/data"]["Name"]!="homedocker-trakt-bridge_trakt_bridge_data"):
+    raise SystemExit("HOLD runtime mount or health mismatch")
+'
+systemctl is-active --quiet hd-identity44.service
 trap - ERR
 echo 'SHADOW active. RC4.4-D remains the sole writer. No apply.'
