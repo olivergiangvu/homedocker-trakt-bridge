@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 export const APP_NAME = 'HomeDocker Trakt Bridge';
-export const APP_VERSION = '1.6.3';
+export const APP_VERSION = '1.6.4';
 
 function requireEnv(name) {
   const value = process.env[name]?.trim();
@@ -50,7 +50,7 @@ export function loadConfig() {
     throw new Error('PUBLIC_BASE_URL must start with http:// or https://');
   }
 
-  const requestedIdentityMode = enumEnv('IDENTITY_MODE', 'off', ['off','shadow','apply','project','detect']);
+  const requestedIdentityMode = enumEnv('IDENTITY_MODE', 'off', ['off','shadow','apply','project','detect','correct']);
   if (requestedIdentityMode === 'apply') {
     console.warn(JSON.stringify({component:'identity',policy:'shadow',hold:'direct_write_disabled'}));
   }

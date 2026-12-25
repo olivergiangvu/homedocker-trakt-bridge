@@ -1,3 +1,5 @@
+import {confirmShelf,readAnchors} from './cw-correction.mjs';
+import {slotProof} from './cw-correction.mjs';
 import { historyDetection } from './history-detection.mjs';
 import { proofFor } from './import-identity.mjs';
 import { parentPort, workerData } from 'node:worker_threads';
@@ -59,7 +61,7 @@ export async function run(job, config, valid, signal, directory = '/run/identity
     session.token && session.user && /^[a-f0-9]{32}$/.test(session.device), 'session');
   const api = async (path, args) => {
     const url = new URL(session.base + '/' + path);
-    url.search = new URLSearchParams({ ...args, Limit:48, UserId:session.user, EnableUserData:true, Fields:'ProviderIds' });
+    url.search = new URLSearchParams({ ...args, Limit:config.mode==='correct'?50:48, UserId:session.user, EnableUserData:true, Fields:'ProviderIds' });
     const data = await get(url, {'X-Emby-Token':session.token, Authorization:'MediaBrowser Client="HD Identity", Device="HomeDocker", DeviceId="'+session.device+'", Version="1.6"'},signal);
     return data.Items;
   };
@@ -70,6 +72,12 @@ export async function run(job, config, valid, signal, directory = '/run/identity
     guard(found.length === 1 && found[0].type === 'show', 'ambiguous_lookup');
     return found[0].show.ids;
   };
+  if(config.mode==='correct'){
+    const slots=await confirmShelf(api,lookup,(keys,season)=>
+      readAnchors(config.path,job.profile,keys,season,baseline),job.graph,valid,job.event);
+    guard(valid(),'expired');
+    return {phase:'import_evidence',trigger:job.reason,written:0,rules:slots.map(s=>slotProof(s,job))};
+  }
   const evidence = [];
   const peers = await visible(job,api,evidence);
   const keys = await resolve(job,job.graph,peers,lookup);
@@ -110,7 +118,7 @@ export async function run(job, config, valid, signal, directory = '/run/identity
 if (parentPort && workerData?.identity) {
   // The running worker can only inspect candidates. Treat storage faults as
   // a local circuit breaker. Normal sync and resume audit stay online.
-  const runtime = { ...workerData, mode:['project','detect'].includes(workerData.mode)?workerData.mode:'shadow' };
+  const runtime = { ...workerData, mode:['project','detect','correct'].includes(workerData.mode)?workerData.mode:'shadow' };
   let previous;
   let storageFault = false;
   parentPort.on('message', async job => {
@@ -120,11 +128,15 @@ if (parentPort && workerData?.identity) {
     const signal = AbortSignal.any([previous.signal, AbortSignal.timeout(90000)]);
     const valid = () => !signal.aborted && Date.now() - job.at < 110000 &&
       Atomics.load(workerData.generation,0) === job.serial;
-    for (const wait of [1200,4000,12000,35000]) {
+    for (const wait of (runtime.mode==='correct'?[150,2000,8000]:[1200,4000,12000,35000])) {
       try {
         await delay(wait,undefined,{signal});
         if (!valid()) return;
         const result = await run(job,runtime,valid,signal);
+        if(runtime.mode==='correct' && job.reason!=='existing' && !result.rules.length && wait!==8000) {
+          // Allow a late sink import to settle without a polling timer.
+          continue;
+        }
         // Two bounded retries for delayed imports on this event only.
         if (runtime.mode==='detect' && [1200,4000].includes(wait) &&
             (result.status==='single' || result.reason==='ambiguous_anchors')) continue;
@@ -139,7 +151,7 @@ if (parentPort && workerData?.identity) {
           return;
         }
         const reason = err.hold || 'unavailable';
-        if (wait === 35000 || !['outside_cw','local_confirmation','unavailable'].includes(reason)) {
+        if (wait === 35000 || wait===8000 || !['outside_cw','local_confirmation','unavailable'].includes(reason)) {
           parentPort.postMessage({serial:job.serial,hold:reason});
           return;
         }

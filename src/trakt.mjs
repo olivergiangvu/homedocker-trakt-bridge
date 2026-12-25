@@ -1,3 +1,5 @@
+import {readFileSync as readIdentityFile} from 'node:fs';
+import {avoidNewEcho,readAnchors} from './cw-correction.mjs';
 import { loadProofs, proofVersion, projectNextUp } from './import-identity.mjs';
 import { BridgeError } from './errors.mjs';
 import { providerIdsForEvent } from './media-ids.mjs';
@@ -400,7 +402,11 @@ export class TraktClient {
 
     try { this.monitor?.pull(profileId, moviePlayback, episodePlayback); }
     catch { console.warn('resume-audit: observation unavailable'); }
-    const enabled = this.config.identityMode==='project' && pullIdentityMode==='trakt';
+    const correct=this.config.identityMode==='correct' && pullIdentityMode==='trakt';
+    if(correct){
+      try{await this.monitor?.beforeImport(profileId);}catch{console.warn('CW proof unavailable');}
+    }
+    const enabled = correct || (this.config.identityMode==='project' && pullIdentityMode==='trakt');
     const proofs = loadProofs(this.db,profileId,enabled);
     const identityVersion = pullIdentityMode === 'aiostreams'
       ? `mode:aiostreams:${identityAliasVersion(aliases)}`
@@ -448,10 +454,23 @@ export class TraktClient {
         try { projected=projectNextUp(payload.watched,showWatched,payload.items,proofs,episodePlayback); }
         catch { console.warn('identity: next-up projection skipped'); }
         if (projected!==payload.watched) {
-          console.log(JSON.stringify({component:'identity',policy:'project',phase:'next_up',written:0,
+          console.log(JSON.stringify({component:'identity',policy:this.config.identityMode,phase:'next_up',written:0,
             collapsed:payload.watched.nextUp.length-projected.nextUp.length}));
           payload.watched=projected;
         }
+      }
+      if(correct && proofs.some(p=>p.event) &&
+          proofVersion(loadProofs(this.db,profileId,true))===proofVersion(proofs)){
+        try{
+          const baseline=JSON.parse(readIdentityFile('/run/identity/baseline.json','utf8'));
+          const out=avoidNewEcho(payload.watched,showWatched,episodePlayback,proofs,
+            (keys,season)=>readAnchors(this.config.aioDbPath,profileId,keys,season,baseline));
+          if(out!==payload.watched){
+            console.log(JSON.stringify({component:'identity',policy:'correct',phase:'new_echo',
+              prevented:payload.watched.episodes.length-out.episodes.length,written:0}));
+            payload.watched=out;
+          }
+        }catch{console.warn('CW echo check unavailable, preserving import');}
       }
       payload.watchlist = buildWatchlistState(
         movieWatchlist,
@@ -467,6 +486,9 @@ export class TraktClient {
       });
     }
 
+    if(this.config.identityMode==='correct'){
+      try{this.monitor?.imported(profileId,activities?.episodes?.watched_at || 'initial');}catch{console.warn('CW observer unavailable');}
+    }
     return payload;
   }
 
