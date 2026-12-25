@@ -1,6 +1,6 @@
 services:
   trakt-bridge:
-    image: homedocker-trakt-bridge:1.6.0-rc.1
+    image: homedocker-trakt-bridge:1.6.0
     pull_policy: never
     environment:
       IDENTITY_MODE: shadow

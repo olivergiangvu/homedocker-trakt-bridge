@@ -50,7 +50,7 @@ def main():
     mounts = {m["Destination"]:m for m in data["Mounts"]}
     version = subprocess.check_output(["sudo","docker","exec",data["Id"],"node","-p","require('./package.json').version"], text=True).strip()
     print("VERSION",version,"HEALTH",data["State"].get("Health",{}).get("Status"),"MODE",env.get("IDENTITY_MODE","off"))
-    if (version!="1.6.0-rc.1" or env.get("IDENTITY_MODE")!="shadow" or env.get("RESUME_AUDIT")!="true"
+    if (version!="1.6.0" or env.get("IDENTITY_MODE")!="shadow" or env.get("RESUME_AUDIT")!="true"
         or data["State"].get("Health",{}).get("Status")!="healthy"
         or any(mounts.get(path,{}).get("RW") is not False for path in ("/aio-data","/run/identity"))):
         sys.exit("HOLD runtime")

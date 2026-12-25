@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dir=$PWD
-image=homedocker-trakt-bridge:1.6.0-rc.1
+image=homedocker-trakt-bridge:1.6.0
 mode=${1:-check}
 [[ $mode == check || $mode == shadow ]] || exit 2
 sudo -v
@@ -63,7 +63,7 @@ service=doc["services"]["trakt-bridge"]
 live=json.loads(subprocess.check_output(["sudo","docker","inspect",sys.argv[1]]))[0]
 mounts={m["target"]:m for m in service["volumes"]}
 env=service["environment"]
-require(service["image"]=="homedocker-trakt-bridge:1.6.0-rc.1" and
+require(service["image"]=="homedocker-trakt-bridge:1.6.0" and
         env["IDENTITY_MODE"]=="shadow" and env["RESUME_AUDIT"]=="true" and
         env["JELLYFIN_GATEWAY_ENABLED"]=="false","unexpected image or mode")
 require(mounts["/aio-data"].get("read_only") and mounts["/run/identity"].get("read_only")
@@ -94,7 +94,7 @@ printf 'services:\n  trakt-bridge:\n    image: homedocker-trakt-bridge:before-%s
 rollback() { "${base[@]}" -f "$backup/rollback.yml" up -d --no-deps --no-build --pull never trakt-bridge; }
 trap rollback ERR
 "${target[@]}" up -d --no-deps --no-build --pull never --wait --wait-timeout 100 trakt-bridge
-"${target[@]}" exec -T trakt-bridge node -e 'if(process.env.IDENTITY_MODE!=="shadow"||require("./package.json").version!=="1.6.0-rc.1")process.exit(1)'
+"${target[@]}" exec -T trakt-bridge node -e 'if(process.env.IDENTITY_MODE!=="shadow"||require("./package.json").version!=="1.6.0")process.exit(1)'
 new=$("${target[@]}" ps -q trakt-bridge)
 sudo docker inspect "$new" | python3 -c '
 import json,sys

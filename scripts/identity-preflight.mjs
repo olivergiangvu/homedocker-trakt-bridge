@@ -6,7 +6,7 @@ import { guard } from '../src/identity-plan.mjs';
 import { APP_VERSION } from '../src/config.mjs';
 const json = name => JSON.parse(readFileSync('/run/identity/'+name,'utf8'));
 try {
-  guard(APP_VERSION === '1.6.0-rc.1','version');
+  guard(APP_VERSION === '1.6.0','version');
   const session = json('session');
   guard(new URL(session.base).protocol === 'https:' && session.token && session.user && /^[a-f0-9]{32}$/.test(session.device),'session');
   const db = new DatabaseSync('/app/data/bridge.db',{readOnly:true});

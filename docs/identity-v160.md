@@ -1,6 +1,6 @@
-# Native episode identity 1.6.0 RC1
+# Native episode identity 1.6.0
 
-This is a candidate. The existing Dockerfile includes the worker in the Bridge image. No new listeners, services, Python runtime or identity timers. The optional host installer uses Python only for an online SQLite backup. Keep the legacy gateway off. The independent history guard is unchanged.
+The existing Dockerfile includes the worker in the Bridge image. No new listeners, services, Python runtime or identity timers. The optional host installer uses Python only for an online SQLite backup. Keep the legacy gateway off. The independent history guard is unchanged.
 
 ## Behavior
 
@@ -11,6 +11,8 @@ The worker requires an exact local position, verified show IDs, season and episo
 Shadow uses read-only SQLite. Apply can change only an unlinked completed import's match_key. It rechecks CW and the entire scoped snapshot under a write lock, verifies the delta and saves a private prepared receipt in the Bridge data volume before commit. A receipt alone does not prove commit. Check the written count and actual row before attempting recovery. Never clear resume or history to undo an identity link.
 
 ## Rollout
+
+Identity and resume audit default to off. Existing apply deployments should preserve the supplemental database group, the SQLite directory and WAL/SHM access, the read-only session mount and all original Compose overlays. The shadow installer targets an existing 1.5.1 instance. Do not run it over an active native writer.
 
 Use the pinned checkout on the Ubuntu Docker host. Run bash scripts/identity-shadow.sh check to build, run isolated fixtures and verify the deployed volumes read-only. The script stages copies of session and baseline for container GID 1000. Restrict membership and rotate these copies together with the source credentials. If UID 1000 cannot read SQLite and WAL files, stop and review mount permissions. Do not run the Bridge as root.
 
