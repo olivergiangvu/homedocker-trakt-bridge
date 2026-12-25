@@ -1,3 +1,4 @@
+import { playbackMonitor } from './playback-audit.mjs';
 import { loadConfig, APP_NAME, APP_VERSION } from './config.mjs';
 import { BridgeDb } from './db.mjs';
 import { ManagedTraktClient } from './managed-trakt.mjs';
@@ -34,6 +35,7 @@ if (config.jellyfinGatewayLegacyImport !== 'off') {
   }
 }
 const trakt = new ManagedTraktClient(config, db);
+if (config.identityMode !== 'off' || config.resumeAudit) trakt.monitor = playbackMonitor(config, db);
 // The Gateway remains an optional module of the ONE Trakt Bridge product.
 // It has a scoped listener, not a second dashboard or identity database.
 const gateway = config.jellyfinGatewayEnabled
@@ -76,6 +78,7 @@ let shuttingDown = false;
 function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
+  trakt.monitor?.stop();
   console.log(JSON.stringify({ level: 'info', message: `received ${signal}, shutting down` }));
   try { gateway?.stopWatchRefreshRelay?.(); } catch {}
   if (gateway?.listening) gateway.close();

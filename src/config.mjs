@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 export const APP_NAME = 'HomeDocker Trakt Bridge';
-export const APP_VERSION = '1.5.1';
+export const APP_VERSION = '1.6.0-rc.1';
 
 function requireEnv(name) {
   const value = process.env[name]?.trim();
@@ -99,6 +99,8 @@ export function loadConfig() {
     jellyfinGatewayWsNotifyEnabled: boolEnv('JELLYFIN_GATEWAY_WS_NOTIFY_ENABLED', false),
     // Old RC6 proof import is never automatic in a normal Bridge deploy.
     jellyfinGatewayLegacyImport: enumEnv('JELLYFIN_GATEWAY_LEGACY_IMPORT', 'off', ['off', 'preview', 'apply']),
+    identityMode: enumEnv('IDENTITY_MODE', 'off', ['off','shadow','apply']),
+    resumeAudit: boolEnv('RESUME_AUDIT', false),
     aioReconcilerMode: enumEnv('AIO_RECONCILER_MODE', 'off', ['off', 'detect', 'compare']),
     aioDbPath: (process.env.AIO_DB_PATH || '/aio-data/db.sqlite').trim(),
     aioUnplayedEchoGuard: boolEnv('AIO_UNPLAYED_ECHO_GUARD', false),
