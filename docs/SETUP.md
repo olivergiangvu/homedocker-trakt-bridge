@@ -1,4 +1,4 @@
-# Install HomeDocker Trakt Bridge v1.5.0
+# Install HomeDocker Trakt Bridge v1.6.0
 
 [Home](../README.md) · [Configuration](CONFIGURATION.md) · [Operations](OPERATIONS.md)
 
@@ -7,7 +7,7 @@
 You need Docker Engine and Compose on Linux, an existing AIOStreams installation supporting watch_state v2, a Trakt account/API application and a trusted HTTPS reverse proxy. This guide is for a **new installation**; use Operations for upgrades.
 
 ```bash
-git clone --branch v1.5.0 https://github.com/olivergiangvu/homedocker-trakt-bridge.git
+git clone --branch main https://github.com/olivergiangvu/homedocker-trakt-bridge.git
 cd homedocker-trakt-bridge
 cp .env.example .env
 chmod 600 .env
@@ -20,7 +20,7 @@ nano .env
 Create or review your application at [Trakt API apps](https://app.trakt.tv/settings/apps/api). Use its own client ID and secret. Set these values privately:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:88633376b0a46cc32f785d1a4d037c5a222b19f09f0fce1be2386a600fd5d077
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:04c02dd91b0cea8f4222447f1145924423ff63008128c6b062e58ac8e0fd707b
 PUBLIC_BASE_URL=https://trakt.example.com
 TRAKT_CLIENT_ID=YOUR_CLIENT_ID
 TRAKT_CLIENT_SECRET=YOUR_CLIENT_SECRET
@@ -30,7 +30,7 @@ PULL_IDENTITY_MODE=trakt
 JELLYFIN_GATEWAY_ENABLED=false
 ```
 
-Generate the two secrets independently with openssl rand -hex 32. Use your actual HTTPS origin and match the OAuth redirect configuration to the Bridge callback shown by setup. Keep all other defaults initially. The GHCR image is public; latest is not the v1.5.0 pin.
+Generate the two secrets independently with openssl rand -hex 32. Use your actual HTTPS origin and match the OAuth redirect configuration to the Bridge callback shown by setup. Keep all other defaults initially. Use the digest above for v1.6.0. The mutable latest tag can point to a different version.
 
 ## 3. Start
 
@@ -42,7 +42,7 @@ docker compose ps
 curl -fsS http://127.0.0.1:7000/health
 ```
 
-The Bridge backend is loopback-only. Health should report version 1.5.0.
+The Bridge backend is loopback-only. Health should report version 1.6.0.
 
 ## 4. Configure HTTPS
 

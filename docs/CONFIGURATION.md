@@ -35,13 +35,13 @@ TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:latest
 For reproducible installs, a stable tag can be selected:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.5.0
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.0
 ```
 
 or an immutable digest:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:88633376b0a46cc32f785d1a4d037c5a222b19f09f0fce1be2386a600fd5d077
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:04c02dd91b0cea8f4222447f1145924423ff63008128c6b062e58ac8e0fd707b
 ```
 
 For production, prefer the [published v1.4 immutable digest documented in the guarded HomeDocker operator guide](STABLE-V1.4-OPERATIONS.md). A digest gives a stronger rollback and release-verification guarantee than a mutable tag. Changing the image for an existing production stack requires a qualified Bridge-only procedure, not an unscoped full-stack Compose update.
@@ -278,3 +278,9 @@ See [INTEGRATIONS.md](INTEGRATIONS.md) for the topology and coexistence rules.
 - `CANONICAL_ON_DEMAND_VERIFY` is **off by default**. With it enabled, an unguarded single played/unplayed push encountering an old canonical snapshot can trigger a rate-limited Trakt verification before the history echo guard is retried. The guard still fails open when authoritative verification fails. Attempts are single-flight per profile and throttled by `CANONICAL_VERIFY_MIN_INTERVAL_SECONDS`.
 - Do **not** increase `CANONICAL_HISTORY_MAX_AGE_SECONDS` simply to mask the 48h soak's 44.3% stale exposure; a longer unverified snapshot could suppress genuine marks. Likewise, do not reduce AIO's `WATCH_STATE_PULL_INTERVAL` without measuring authenticated API calls, Retry-After and the same-state echo rate.
 - For production cutover, keep the old image digest/Compose, take a Backrest/restic snapshot, and validate the new image digest and CI before activating any optional feature. Do not replay already failed pause/stop events.
+
+## Native episode identity and resume audit
+
+- `IDENTITY_MODE=off` is the default. Use `shadow` for read-only evaluation. Enable `apply` only after retiring the previous writer and validating the SQLite mount.
+- `RESUME_AUDIT=false` is the default. Enable it to correlate playback and scrobble events. Restrict access to the logs.
+- The native worker reads `AIO_DB_PATH` and the protected session and baseline under `/run/identity`. These are managed outside the checkout. See [identity rollout](identity-v160.md).
