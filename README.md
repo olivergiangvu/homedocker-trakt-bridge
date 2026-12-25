@@ -6,6 +6,10 @@ Keep watched history, resume progress and watchlists in sync between AIOStreams 
 
 [Install](docs/SETUP.md) · [Configuration](docs/CONFIGURATION.md) · [Operations](docs/OPERATIONS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Release notes](docs/releases/v1.6.0.md)
 
+## v1.6.1 safety update
+
+[Native identity runs read-only](docs/releases/v1.6.1.md). Remove old apply overrides and mount `/aio-data` read-only. Trakt synchronization continues. Automatic SQL merging is suspended.
+
 ## Features
 
 - [Native episode identity and resume audit](docs/identity-v160.md), both opt-in.
