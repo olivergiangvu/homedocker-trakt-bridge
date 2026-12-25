@@ -1,3 +1,4 @@
+import { proofFor } from './import-identity.mjs';
 import { parentPort, workerData } from 'node:worker_threads';
 import { readFileSync } from 'node:fs';
 import { guard, providers, resolve } from './identity-plan.mjs';
@@ -19,7 +20,7 @@ async function get(url, headers, signal) {
   return data;
 }
 
-export async function visible(job, api) {
+export async function visible(job, api, evidence = []) {
   const lane = job.ms ? 'UserItems/Resume' : 'Shows/NextUp';
   const items = await api(lane, job.ms ? {MediaTypes:'Video'} : {EnableResumable:'false'});
   const matches = items.filter(r => r.Type === 'Episode' && /^[a-f0-9-]{32,36}$/i.test(r.SeriesId) &&
@@ -36,6 +37,9 @@ export async function visible(job, api) {
     const fields = Object.fromEntries(Object.entries(r.ProviderIds).map(([k,v]) => [k.toLowerCase(), v]));
     if (!fields.imdb && !fields.tmdb && !fields.tvdb) continue;
     const keys = providers(fields);
+    for (const m of matches.filter(m=>m.SeriesId===r.Id)) {
+      evidence.push({series:r.Id,season:m.ParentIndexNumber,episode:m.IndexNumber,keys});
+    }
     candidates.push({ keys, active: matches.some(m => m.SeriesId === r.Id), name: related.find(m => m.SeriesId === r.Id)?.SeriesName });
   }
   const seeds = new Set([job.source, ...providers(job.ids)]);
@@ -65,11 +69,23 @@ export async function run(job, config, valid, signal, directory = '/run/identity
     guard(found.length === 1 && found[0].type === 'show', 'ambiguous_lookup');
     return found[0].show.ids;
   };
-  const peers = await visible(job,api);
+  const evidence = [];
+  const peers = await visible(job,api,evidence);
   const keys = await resolve(job,job.graph,peers,lookup);
   const first = inspect(config.path,job,keys,baseline);
   guard(valid(),'expired');
   const result = { mode:first.mode, candidates:first.pairs.length, written:0 };
+  if (config.mode === 'project' && !job.ms) {
+    const proof=proofFor(job,keys,evidence,first);
+    if (proof) {
+      const again=[];
+      await visible(job,api,again);
+      guard(valid() && JSON.stringify(again)===JSON.stringify(evidence),'changed_cw');
+      const last=inspect(config.path,job,keys,baseline);
+      guard(valid() && JSON.stringify(first.current)===JSON.stringify(last.current),'changed');
+      result.proof=proof;
+    }
+  }
   if (first.pairs.length && config.mode === 'apply') {
     guard(JSON.stringify(await visible(job,api)) === JSON.stringify(peers),'changed_cw');
     const committed = inspect(config.path,job,keys,baseline,first,config.dataDir,valid);
@@ -82,7 +98,7 @@ export async function run(job, config, valid, signal, directory = '/run/identity
 if (parentPort && workerData?.identity) {
   // The running worker can only inspect candidates. Treat storage faults as
   // a local circuit breaker. Normal sync and resume audit stay online.
-  const runtime = { ...workerData, mode:'shadow' };
+  const runtime = { ...workerData, mode:workerData.mode==='project'?'project':'shadow' };
   let previous;
   let storageFault = false;
   parentPort.on('message', async job => {

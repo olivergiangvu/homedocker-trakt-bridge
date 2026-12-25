@@ -1,3 +1,4 @@
+import { loadProofs, proofVersion, projectNextUp } from './import-identity.mjs';
 import { BridgeError } from './errors.mjs';
 import { providerIdsForEvent } from './media-ids.mjs';
 import {
@@ -399,9 +400,11 @@ export class TraktClient {
 
     try { this.monitor?.pull(profileId, moviePlayback, episodePlayback); }
     catch { console.warn('resume-audit: observation unavailable'); }
+    const enabled = this.config.identityMode==='project' && pullIdentityMode==='trakt';
+    const proofs = loadProofs(this.db,profileId,enabled);
     const identityVersion = pullIdentityMode === 'aiostreams'
       ? `mode:aiostreams:${identityAliasVersion(aliases)}`
-      : 'mode:trakt';
+      : 'mode:trakt'+proofVersion(proofs);
     const version = stateVersionFromActivities(
       activities || {},
       identityVersion,
@@ -440,6 +443,16 @@ export class TraktClient {
         payload.watched,
         { version },
       );
+      if (proofs.length && proofVersion(loadProofs(this.db,profileId,enabled))===proofVersion(proofs)) {
+        let projected=payload.watched;
+        try { projected=projectNextUp(payload.watched,showWatched,payload.items,proofs,episodePlayback); }
+        catch { console.warn('identity: next-up projection skipped'); }
+        if (projected!==payload.watched) {
+          console.log(JSON.stringify({component:'identity',policy:'project',phase:'next_up',written:0,
+            collapsed:payload.watched.nextUp.length-projected.nextUp.length}));
+          payload.watched=projected;
+        }
+      }
       payload.watchlist = buildWatchlistState(
         movieWatchlist,
         rowsForPullIdentity(showWatchlist, aliases, pullIdentityMode),

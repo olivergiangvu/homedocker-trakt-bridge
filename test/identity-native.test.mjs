@@ -146,3 +146,22 @@ test('batch continuation needs two completed anchors and the same verified secon
   r[2].position_ms=10;
   assert.equal(plan(scoped,keys,r,now).pairs.length,0);
 });
+test('project verifies duplicate CW twice without touching SQLite',async t=>{
+  const {dir,path,db}=fixture(t);
+  db.exec('UPDATE watch_state SET position_ms=0 WHERE episode=9');
+  const read=()=>db.prepare('SELECT * FROM watch_state ORDER BY rowid').all();
+  const before=read();
+  const series=['a'.repeat(32),'b'.repeat(32)];
+  let queries=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/Items')return Response.json({Items:series.map((Id,i)=>({Type:'Series',Id,ProviderIds:i?{Tmdb:101}:{Imdb:ids.imdb}}))});
+    assert.equal(url.pathname,'/Shows/NextUp');
+    queries++;
+    return Response.json({Items:series.map(SeriesId=>({SeriesId,Type:'Episode',ParentIndexNumber:2,IndexNumber:10}))});
+  });
+  const result=await run({...job,ms:0},{mode:'project',path,dataDir:dir},()=>true,new AbortController().signal,dir);
+  assert.equal(result.written,0);
+  assert.equal(result.proof.preferred,job.source);
+  assert.equal(queries,2);
+  assert.deepEqual(read(),before);
+});

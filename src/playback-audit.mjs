@@ -1,3 +1,4 @@
+import { forgetSlot, saveProof } from './import-identity.mjs';
 import { Worker } from 'node:worker_threads';
 import { createHmac } from 'node:crypto';
 import { representableMetaIds } from './media-ids.mjs';
@@ -10,12 +11,19 @@ export function playbackMonitor(config, db, emit = row => console.log(JSON.strin
   const mode = config.identityMode;
   const signature = (...parts) => createHmac('sha256',config.bridgeSecret).update(JSON.stringify(parts)).digest('hex').slice(0,24);
   const log = row => emit({ component:'resume-audit', ...row });
-  let worker;
-  if (['shadow','apply'].includes(mode)) {
+  let worker, pending;
+  if (['shadow','apply','project'].includes(mode)) {
     worker = new Worker(new URL('./identity-worker.mjs',import.meta.url), { workerData:{
       identity:true, mode, generation, client:config.traktClientId, path:config.aioDbPath, dataDir:config.dataDir,
     }});
-    worker.on('message', row => emit({component:'identity',policy:mode,...row}));
+    worker.on('message', ({proof,...row}) => {
+      if (proof && mode==='project' && pending?.serial===row.serial &&
+          Atomics.load(generation,0)===row.serial && Date.now()-proof.at<110000) {
+        try { saveProof(db,pending.profile,proof); row.projection='verified'; }
+        catch { row.hold='projection_cache'; }
+      }
+      emit({component:'identity',policy:mode,...row});
+    });
     worker.on('error', () => emit({component:'identity',hold:'worker_error'}));
     worker.on('exit', () => { worker = null; });
     worker.unref();
@@ -48,10 +56,14 @@ export function playbackMonitor(config, db, emit = row => console.log(JSON.strin
       if (config.resumeAudit) log({ source:'bridge_scrobble',ref,kind,season,episode,
         at:unixSeconds(event.at),request:action,upstream:['start','pause','stop','scrobble'].includes(response.data?.action) ? response.data.action : 'unknown',status:response.status,
         eventRef:signature(profile,event.id),pct:progress,positionMs:Number(event.positionMs) });
+      if (mode==='project' && success && kind==='episode' && media.show?.ids?.trakt) {
+        forgetSlot(db,profile,media.show.ids.trakt);
+      }
       if (worker && success) Atomics.add(generation,0,1);
       if (!worker || !success || !ref || kind !== 'episode' || !media.show?.ids?.trakt ||
           season !== Number(event.season) || episode !== Number(event.episode) ||
           !Number.isSafeInteger(season) || !Number.isSafeInteger(episode) || season <= 0 || episode <= 0) return;
+      if (mode==='project' && (response.data?.action!=='scrobble' || event.played!==true)) return;
       const at = unixSeconds(event.at)*1000;
       if (!Number.isFinite(at) || Date.now()-at > 90000 || at > Date.now()+2000) return;
       const ms = response.data?.action === 'scrobble' && event.played === true ? 0 : Number(event.positionMs);
@@ -64,6 +76,7 @@ export function playbackMonitor(config, db, emit = row => console.log(JSON.strin
       }
       const source = String(event.metaId || representableMetaIds(event.ids)[0] || '').replace(/^tch:series:/,'tmdb:');
       const serial = Atomics.load(generation,0);
+      pending={serial,profile};
       worker.postMessage({ serial, profile, at, ms, season, episode, source, ids:media.show.ids, graph });
       emit({component:'identity',policy:mode,serial,ref,season,episode,phase:'queued'});
     }
