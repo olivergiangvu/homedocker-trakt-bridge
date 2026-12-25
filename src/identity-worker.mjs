@@ -80,8 +80,13 @@ export async function run(job, config, valid, signal, directory = '/run/identity
 }
 
 if (parentPort && workerData?.identity) {
+  // The running worker can only inspect candidates. Treat storage faults as
+  // a local circuit breaker. Normal sync and resume audit stay online.
+  const runtime = { ...workerData, mode:'shadow' };
   let previous;
+  let storageFault = false;
   parentPort.on('message', async job => {
+    if (storageFault) return;
     previous?.abort();
     previous = new AbortController();
     const signal = AbortSignal.any([previous.signal, AbortSignal.timeout(90000)]);
@@ -91,11 +96,17 @@ if (parentPort && workerData?.identity) {
       try {
         await delay(wait,undefined,{signal});
         if (!valid()) return;
-        const result = await run(job,workerData,valid,signal);
+        const result = await run(job,runtime,valid,signal);
         parentPort.postMessage({serial:job.serial,...result});
         return;
       } catch (err) {
         if (!valid()) return;
+        if (['ERR_SQLITE_ERROR','EACCES','EPERM','EROFS'].includes(err.code) || err.hold === 'database') {
+          storageFault = true;
+          parentPort.postMessage({serial:job.serial,hold:'storage_fault',written:0});
+          parentPort.close();
+          return;
+        }
         const reason = err.hold || 'unavailable';
         if (wait === 35000 || !['outside_cw','local_confirmation','unavailable'].includes(reason)) {
           parentPort.postMessage({serial:job.serial,hold:reason});

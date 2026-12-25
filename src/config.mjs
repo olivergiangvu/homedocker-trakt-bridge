@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 export const APP_NAME = 'HomeDocker Trakt Bridge';
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.6.1';
 
 function requireEnv(name) {
   const value = process.env[name]?.trim();
@@ -50,6 +50,10 @@ export function loadConfig() {
     throw new Error('PUBLIC_BASE_URL must start with http:// or https://');
   }
 
+  const requestedIdentityMode = enumEnv('IDENTITY_MODE', 'off', ['off','shadow','apply']);
+  if (requestedIdentityMode === 'apply') {
+    console.warn(JSON.stringify({component:'identity',policy:'shadow',hold:'direct_write_disabled'}));
+  }
   const dataDir = (process.env.DATA_DIR || '/app/data').trim();
   const port = intEnv('PORT', 7000, 1, 65535);
   const pullCacheTtlSeconds = intEnvCompat('PULL_CACHE_TTL_SECONDS', 'PULL_TTL_SECONDS', 60, 15, 3600);
@@ -99,7 +103,7 @@ export function loadConfig() {
     jellyfinGatewayWsNotifyEnabled: boolEnv('JELLYFIN_GATEWAY_WS_NOTIFY_ENABLED', false),
     // Old RC6 proof import is never automatic in a normal Bridge deploy.
     jellyfinGatewayLegacyImport: enumEnv('JELLYFIN_GATEWAY_LEGACY_IMPORT', 'off', ['off', 'preview', 'apply']),
-    identityMode: enumEnv('IDENTITY_MODE', 'off', ['off','shadow','apply']),
+    identityMode: requestedIdentityMode === 'apply' ? 'shadow' : requestedIdentityMode,
     resumeAudit: boolEnv('RESUME_AUDIT', false),
     aioReconcilerMode: enumEnv('AIO_RECONCILER_MODE', 'off', ['off', 'detect', 'compare']),
     aioDbPath: (process.env.AIO_DB_PATH || '/aio-data/db.sqlite').trim(),
