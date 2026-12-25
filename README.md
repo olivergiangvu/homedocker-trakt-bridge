@@ -29,7 +29,7 @@ flowchart LR
 **Requirements:** Linux with Docker Compose, a Trakt API application, existing AIOStreams and an HTTPS reverse proxy.
 
 ```bash
-git clone --branch v1.6.0 https://github.com/olivergiangvu/homedocker-trakt-bridge.git
+git clone --branch main https://github.com/olivergiangvu/homedocker-trakt-bridge.git
 cd homedocker-trakt-bridge
 cp .env.example .env
 chmod 600 .env
@@ -39,7 +39,7 @@ cp compose.example.yml compose.yml
 Edit .env with your own Trakt app credentials, HTTPS origin and independent generated secrets. Set the image to the stable version explicitly:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.0
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:04c02dd91b0cea8f4222447f1145924423ff63008128c6b062e58ac8e0fd707b
 ```
 
 ```bash

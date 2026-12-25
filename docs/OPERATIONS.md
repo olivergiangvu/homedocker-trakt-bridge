@@ -1,4 +1,4 @@
-# Operations — Trakt Bridge v1.5.0
+# Operations — Trakt Bridge v1.6.0
 
 [Home](../README.md) · [Setup](SETUP.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
@@ -18,7 +18,7 @@ Keep a consistent SQLite online backup of /app/data/bridge.db with the existing 
 
 ## Update
 
-Review [release notes](releases/v1.5.0.md). Identify the current Compose owner and keep its existing overlays, volume, profile mapping and settings. Record the old image ID and take a protected backup. Change only TRAKT_BRIDGE_IMAGE to the selected reviewed version/digest. For a standard Compose installation:
+Review [release notes](releases/v1.6.0.md). Identify the current Compose owner and keep its existing overlays, volume, profile mapping and settings. Record the old image ID and take a protected backup. Change only TRAKT_BRIDGE_IMAGE to the selected reviewed version/digest. For a standard Compose installation:
 
 ```bash
 docker compose config -q
@@ -26,7 +26,13 @@ docker compose pull trakt-bridge
 docker compose up -d --no-deps trakt-bridge
 ```
 
-Use the original Compose project and every original -f file if you use overlays. Check health/readiness and watched/resume behavior. Verify optional Gateway listener, exact client routes and WebSocket refresh separately. Do not run a second Bridge writer or delete volumes. The v1.5 image is available at ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.5.0; see [Setup](SETUP.md) for its immutable digest. The mutable latest alias was deliberately not changed.
+Use the original Compose project and every original -f file if you use overlays. Check health/readiness and watched/resume behavior. Verify optional Gateway listener, exact client routes and WebSocket refresh separately. Do not run a second Bridge writer or delete volumes. The v1.6 image is available at ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.0; see [Setup](SETUP.md) for its immutable digest. The mutable latest alias was deliberately not changed.
+
+## Existing native deployments
+
+Use the Compose project labels to locate all active overlays before moving a checkout. Keep the production overlays in the stack directory and preserve the gateway settings, identity mode, read-only session mount, supplemental group, data volume and SQLite mount. Check the rendered Compose configuration privately because it contains credentials. Recreate only the Bridge. Confirm health and readiness, verify the image digest and keep the previous image for rollback.
+
+Archive superseded QA helpers only after checking for references from Docker and systemd. Preserve the session, baseline, receipts, database backups, credentials and disabled legacy recovery units. Do not schedule discovery scans or start another identity writer.
 
 ## Rollback
 
