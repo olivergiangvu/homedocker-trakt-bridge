@@ -2,25 +2,15 @@
 
 Keep watched history, resume progress and watchlists in sync between AIOStreams and Trakt. Use Trakt as the canonical history while continuing to watch in your preferred Jellyfin-compatible client.
 
-[![Stable](https://img.shields.io/badge/Stable-v1.6.0-blue)](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.6.0) [![CI](https://github.com/olivergiangvu/homedocker-trakt-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/olivergiangvu/homedocker-trakt-bridge/actions/workflows/ci.yml)
+[![Stable](https://img.shields.io/badge/Stable-v1.6.1-blue)](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.6.1) [![CI](https://github.com/olivergiangvu/homedocker-trakt-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/olivergiangvu/homedocker-trakt-bridge/actions/workflows/ci.yml)
 
-[Install](docs/SETUP.md) · [Configuration](docs/CONFIGURATION.md) · [Operations](docs/OPERATIONS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Release notes](docs/releases/v1.6.0.md)
+[Install](docs/SETUP.md) · [Configuration](docs/CONFIGURATION.md) · [Operations](docs/OPERATIONS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Release notes](docs/releases/v1.6.4.md)
 
-## v1.6.4 candidate
+## v1.6.4 — Bridge-only identity correction (release candidate)
 
-[Bridge-only import correction](docs/releases/v1.6.4.md) handles verified first-play echoes and duplicate Next Up hints. Existing cards generated entirely by AIOStreams can remain visible.
+The current candidate adds opt-in protection against verified first-play import echoes and duplicate explicit Next Up hints, building on v1.6.1 read-only identity safety. It does not modify AIOStreams code, SQLite, ownership, routes, or gateway settings. Existing cards calculated by AIOStreams can remain duplicated. See [scope and qualification](docs/releases/v1.6.4.md) and [identity configuration](docs/identity-v160.md).
 
-## v1.6.3 candidate
-
-[Read-only duplicate detection](docs/releases/v1.6.3.md) checks the AIO Next Up shelf after completion. Use `IDENTITY_MODE=detect` to log evidence and keep standard imports.
-
-## v1.6.2 candidate
-
-[Optional Next Up deduplication](docs/releases/v1.6.2.md) runs on Bridge imports with AIOStreams mounted read-only.
-
-## v1.6.1 safety update
-
-[Native identity runs read-only](docs/releases/v1.6.1.md). Remove old apply overrides and mount `/aio-data` read-only. Trakt synchronization continues. Automatic SQL merging is suspended.
+The latest published Stable remains v1.6.1 until the candidate passes the publication gate.
 
 ## Features
 
@@ -55,7 +45,7 @@ cp compose.example.yml compose.yml
 Edit .env with your own Trakt app credentials, HTTPS origin and independent generated secrets. Set the image to the stable version explicitly:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:04c02dd91b0cea8f4222447f1145924423ff63008128c6b062e58ac8e0fd707b
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:c56bd0bf76ccc603865987cdf0bd4536fef5fbcb6b17d43c2f7596d79bfe67b2
 ```
 
 ```bash
@@ -65,7 +55,7 @@ docker compose up -d
 curl -fsS http://127.0.0.1:7000/health
 ```
 
-Follow [Setup](docs/SETUP.md) to configure HTTPS, connect Trakt and copy your profile's private addon manifest into AIOStreams. Pin the published v1.6.0 image digest for reproducible deployments.
+Follow [Setup](docs/SETUP.md) to configure HTTPS, connect Trakt and copy your profile's private addon manifest into AIOStreams. Pin the published v1.6.1 image digest for reproducible deployments.
 
 ## Everyday use
 

@@ -35,16 +35,16 @@ TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:latest
 For reproducible installs, a stable tag can be selected:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.0
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.1
 ```
 
 or an immutable digest:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:04c02dd91b0cea8f4222447f1145924423ff63008128c6b062e58ac8e0fd707b
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:c56bd0bf76ccc603865987cdf0bd4536fef5fbcb6b17d43c2f7596d79bfe67b2
 ```
 
-For production, prefer the [published v1.4 immutable digest documented in the guarded HomeDocker operator guide](STABLE-V1.4-OPERATIONS.md). A digest gives a stronger rollback and release-verification guarantee than a mutable tag. Changing the image for an existing production stack requires a qualified Bridge-only procedure, not an unscoped full-stack Compose update.
+For production, prefer the exact immutable digest shown in the selected published [GitHub Release](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases). A digest gives a stronger rollback and release-verification guarantee than a mutable tag. Changing the image for an existing production stack requires a qualified Bridge-only procedure, not an unscoped full-stack Compose update.
 
 ## Identity mode
 
@@ -281,6 +281,8 @@ See [INTEGRATIONS.md](INTEGRATIONS.md) for the topology and coexistence rules.
 
 ## Native episode identity and resume audit
 
-- `IDENTITY_MODE=off` is the default. Use `shadow` for read-only evaluation. Enable `apply` only after retiring the previous writer and validating the SQLite mount.
+- `IDENTITY_MODE=off` is the public default. `shadow` is read-only evaluation. Legacy `apply` is mapped to `shadow` in v1.6.1 and later; do not enable direct SQL writes.
+- v1.6.2 introduced `project` (verified explicit Next Up hint alignment); v1.6.3 introduced `detect` (history-driven detection only). v1.6.4 introduces `correct` (verified first-play echo prevention and duplicate Next Up hint coalescing in outgoing imports). These are opt-in and require a qualified single-profile baseline, read-only data and session mounts, and `PULL_IDENTITY_MODE=trakt`.
 - `RESUME_AUDIT=false` is the default. Enable it to correlate playback and scrobble events. Restrict access to the logs.
-- The native worker reads `AIO_DB_PATH` and the protected session and baseline under `/run/identity`. These are managed outside the checkout. See [identity rollout](identity-v160.md).
+- The native worker reads `AIO_DB_PATH` and protected session/baseline files under `/run/identity`. Both `/aio-data` and `/run/identity` must remain read-only; `/app/data` remains writable for Bridge. Do not change upstream permissions, start another writer, or enable periodic discovery.
+- See [identity rollout](identity-v160.md) and [v1.6.4 limits](releases/v1.6.4.md). An existing AIO-only duplicate may persist; no automatic deletion of persisted rows is promised.

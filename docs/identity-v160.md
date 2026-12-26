@@ -1,25 +1,38 @@
-# Native episode identity 1.6.0
+# Native episode identity and Continue Watching — v1.6.x
 
-The existing Dockerfile includes the worker in the Bridge image. No new listeners, services, Python runtime or identity timers. The optional host installer uses Python only for an online SQLite backup. Keep the legacy gateway off. The independent history guard is unchanged.
+## Current safety boundary
 
-## Behavior
+From v1.6.1 onward the native worker must remain read-only to AIOStreams. The old `apply` setting maps to `shadow`; the legacy SQL writer is retired. v1.6.4 adds optional correction in outgoing Watch State v2 import responses, not in the upstream database. No new service, listener, timer, route or AIOStreams code change is necessary.
 
-A successful Bridge scrobble for an episode with a recent at timestamp and canonical Trakt IDs submits work. Imports, bulk marks and unrelated WebSocket messages cannot submit work. External players that only update Trakt will be observed on pull but cannot trigger a merge. New eligible events supersede pending work. Delays are bounded to four attempts per event, with a 90 second deadline.
+| Mode | Behavior |
+| --- | --- |
+| `off` | Default, normal Bridge sync |
+| `shadow` | Read-only evaluation of qualified playback evidence |
+| `project` | v1.6.2: align verified explicit Next Up hints |
+| `detect` | v1.6.3: observe Next Up without changing imports |
+| `correct` | v1.6.4: prevent qualified fresh first-play import echoes and coalesce proven duplicate explicit hints |
+| `apply` | Deprecated; interpreted as shadow, never activate an older writer |
 
-The worker requires an exact local position, verified show IDs, season and episode, and live CW membership within the first 48 Resume items or Next Up on completion. Unknown IMDb aliases require unique reverse lookups. Only the indexed season for the verified aliases is read. The RC4.4-D pinned account, schema and profile are required. Ambiguity leaves rows untouched. Existing identity graph and match keys remain in place. Compared with RC4.4-D, this conservative implementation holds isolated and unsupported three-way batch evidence. It does not run the old discovery cache or rewrite active episodes.
+## Prerequisites and staged setup
 
-Shadow uses read-only SQLite. Apply can change only an unlinked completed import's match_key. It rechecks CW and the entire scoped snapshot under a write lock, verifies the delta and saves a private prepared receipt in the Bridge data volume before commit. A receipt alone does not prove commit. Check the written count and actual row before attempting recovery. Never clear resume or history to undo an identity link.
+Use the same existing, verified single-profile session, baseline, provider identity graph and original Compose owner. Do not infer a profile from titles or change AIOStreams permissions. In an already qualified deployment, retain the following mount boundaries:
 
-## Rollout
+- AIOStreams database directory -> `/aio-data:ro`.
+- Restricted identity session/baseline directory -> `/run/identity:ro`.
+- Bridge's persistent state -> `/app/data` (read/write).
 
-Identity and resume audit default to off. Existing apply deployments should preserve the supplemental database group, the SQLite directory and WAL/SHM access, the read-only session mount and all original Compose overlays. The shadow installer targets an existing 1.5.1 instance. Do not run it over an active native writer.
+Set `PULL_IDENTITY_MODE=trakt`; leave `JELLYFIN_GATEWAY_ENABLED=false` and `AIO_RECONCILER_MODE=off` for the Bridge-only topology. Start with `IDENTITY_MODE=shadow` or `detect` for a new qualification. Use `IDENTITY_MODE=correct` only when the complete profile mapping and read access are verified. Optional `RESUME_AUDIT=true` records categorized playback evidence; keep logs private. If read-only access fails, hold rather than granting write permissions or running as root. No supplemental writer group is needed.
 
-Use the pinned checkout on the Ubuntu Docker host. Run bash scripts/identity-shadow.sh check to build, run isolated fixtures and verify the deployed volumes read-only. The script stages copies of session and baseline for container GID 1000. Restrict membership and rotate these copies together with the source credentials. If UID 1000 cannot read SQLite and WAL files, stop and review mount permissions. Do not run the Bridge as root.
+Use [Operations](OPERATIONS.md) for any approved Bridge-only recreation and preserve the current Compose stack, profile, credentials and backups. The historical v1.6.0 shadow installer and its overlay are frozen references for an old deployment, **not** current install or cutover recipes. Keep all legacy writers and timers disabled.
 
-For a single local Compose file, run bash scripts/identity-shadow.sh shadow during a playback break. This recreates only the Bridge and keeps the RC4.4-D writer. For Portainer, use the same overlay settings in the original stack and retain all existing secrets and networks. Check Docker logs for identity and resume-audit. On rollback use the original Compose file and the recorded rollback.yml override with the original project name. Never remove volumes. Keep the checkout and overlay for subsequent Compose operations.
+## Correction and monitoring
 
-Before a separate apply cutover, verify real pause, short rewatch, completion, next episode, duplicate event, unrelated show, stale input and conflicting aliases. Capture shadow counts and compare with RC4.4-D. Stop and disable hd-identity44.service before enabling any native writes. Leave both old timers disabled. Only after validation, mount the AIO directory writable and set IDENTITY_MODE=apply. Revert to shadow and read-only before restoring any old writer. Retain backups until real playback passes.
+The observer checks up to 50 visible Next Up entries on startup, confirmed completion or changed episode activity during ordinary imports. It requires matching provider ownership, profile, history anchors and repeat shelf/SQLite evidence. Ambiguity, active progress, rewatch or access failure preserves ordinary imports. Proofs expire or invalidate; the reads and upstream import are not atomic. Scope is consecutive same-season episodes, not cross-season/specials cleanup.
 
-## Separate investigation of S04E06
+Inspect `phase=import_evidence` for observed groups and eligible echoes, `phase=new_echo` for a prevented new echo and `phase=next_up` for collapsed explicit hints. A zero collapsed count is alignment only. No opportunity in normal playback is not evidence of a successful correction. Cards that AIOStreams independently computes from existing rows may still remain duplicated. Do not delete history or reset user state to force a case.
 
-The pause is newer than the watched event. Originating client remains unknown. No duration heuristic, exception or cleanup. RESUME_AUDIT=true records structured Docker logs for Bridge requests and upstream responses and for first or changed Trakt playback observations per process. A keyed media ref correlates these events within a profile. A pull is not a writer attribution. Logs contain sensitive playback times and episode numbers. Restrict access and rotate them. No raw tokens, titles, URLs or account IDs are required.
+## Safe rollback
+
+Restore the approved prior read-only Bridge configuration/image using the original Compose project; preserve all volumes and credentials. Keep the live AIO database untouched. Use passive monitoring of normal playback, history, resume, rewatch and completion, rather than a synthetic duplicate on production.
+
+See [v1.6.4 release scope and qualification](releases/v1.6.4.md), [configuration](CONFIGURATION.md) and [troubleshooting](TROUBLESHOOTING.md).

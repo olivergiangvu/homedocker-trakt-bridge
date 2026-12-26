@@ -214,7 +214,7 @@ Node 24 is the supported test/runtime baseline for the container.
 
 ## Release engineering
 
-A `v*` tag runs the release workflow.
+Historical `v*` tag releases run the release workflow. Recent Stable releases use a one-version promotion job after the full main CI suite, with exact candidate source qualification, version-specific image publication and a digest check. Do not move existing tags or mutable image aliases.
 
 The workflow:
 

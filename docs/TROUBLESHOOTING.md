@@ -55,9 +55,13 @@ PULL_IDENTITY_MODE=trakt
 
 This is required when clients may read native Trakt and AIOStreams in parallel.
 
-### 3. Check the client only after server state is clean
+### 3. Check Bridge-only correction evidence
 
-If AIOStreams contains one identity but the client still shows two cards, the remaining issue is client-side cached state.
+On v1.6.4 with qualified `IDENTITY_MODE=correct`, check `phase=import_evidence` for eligible cases, `phase=new_echo` for a prevented echo and `phase=next_up` for collapsed duplicate hints. Zero eligible groups or a zero collapse is not proof of a correction. Existing AIO-only cards can remain visible. Keep `/aio-data` read-only and do not delete rows, change permissions, force imports or restart services merely to create a test case. See [v1.6.4 limits](releases/v1.6.4.md).
+
+### 4. Check the client only after server state is clean
+
+If AIOStreams returns one identity but a client still shows two cards, investigate the client's cached state or independently combined tracker inputs.
 
 Do not delete AIOStreams state blindly to fix a client cache symptom.
 
