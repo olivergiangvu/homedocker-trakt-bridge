@@ -146,3 +146,81 @@ test('batch continuation needs two completed anchors and the same verified secon
   r[2].position_ms=10;
   assert.equal(plan(scoped,keys,r,now).pairs.length,0);
 });
+test('project verifies duplicate CW twice without touching SQLite',async t=>{
+  const {dir,path,db}=fixture(t);
+  db.exec('UPDATE watch_state SET position_ms=0 WHERE episode=9');
+  const read=()=>db.prepare('SELECT * FROM watch_state ORDER BY rowid').all();
+  const before=read();
+  const series=['a'.repeat(32),'b'.repeat(32)];
+  let queries=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/Items')return Response.json({Items:series.map((Id,i)=>({Type:'Series',Id,ProviderIds:i?{Tmdb:101}:{Imdb:ids.imdb}}))});
+    assert.equal(url.pathname,'/Shows/NextUp');
+    queries++;
+    return Response.json({Items:series.map(SeriesId=>({SeriesId,Type:'Episode',ParentIndexNumber:2,IndexNumber:10}))});
+  });
+  const result=await run({...job,ms:0},{mode:'project',path,dataDir:dir},()=>true,new AbortController().signal,dir);
+  assert.equal(result.written,0);
+  assert.equal(result.proof.preferred,job.source);
+  assert.equal(queries,2);
+  assert.deepEqual(read(),before);
+});
+
+test('detect reads two history-driven Next Up cards without a Trakt progress hint',async t=>{
+  const {dir,path,db}=fixture(t);
+  db.exec('UPDATE watch_state SET position_ms=0 WHERE episode=9');
+  const before=db.prepare('SELECT * FROM watch_state').all();
+  const series=['a'.repeat(32),'b'.repeat(32)];
+  let checks=0, change=false;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/Items')return Response.json({Items:series.map((Id,i)=>({Type:'Series',Id,ProviderIds:i?{Tmdb:101}:{Imdb:ids.imdb}}))});
+    assert.equal(url.pathname,'/Shows/NextUp');
+    checks++;
+    return Response.json({Items:series.map(SeriesId=>({SeriesId,Type:'Episode',ParentIndexNumber:2,IndexNumber:10,
+      UserData:{Played:false,PlaybackPositionTicks:change && checks===4?1:0}}))});
+  });
+  const execute=()=>run({...job,ms:0},{mode:'detect',path,dataDir:dir},()=>true,new AbortController().signal,dir);
+  assert.deepEqual(await execute(),{phase:'history_cw',status:'duplicate_detected',cards:2,season:2,episode:10,written:0});
+  change=true;
+  await assert.rejects(execute(),/changed_cw/);
+  assert.equal(checks,4);
+  assert.deepEqual(db.prepare('SELECT * FROM watch_state').all(),before);
+});
+
+test('correct produces a private Bridge proof for existing history and new imports with no DB writes',async t=>{
+  const {dir,path,db}=fixture(t);
+  db.exec('UPDATE watch_state SET position_ms=0 WHERE episode=9');
+  const before=db.prepare('SELECT * FROM watch_state').all();
+  const series=['a'.repeat(32),'b'.repeat(32)];
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(typeof url==='string')return Response.json([{type:'show',show:{ids}}]);
+    if(url.pathname==='/Items')return Response.json({Items:series.map((Id,i)=>({Type:'Series',Id,ProviderIds:i?{Tmdb:101}:{Imdb:ids.imdb}}))});
+    assert.equal(url.pathname,'/Shows/NextUp');
+    return Response.json({Items:series.map((SeriesId,i)=>({SeriesId,Id:String(i).repeat(32),SeriesName:'Example',Type:'Episode',ParentIndexNumber:2,IndexNumber:10,
+      UserData:{Played:false,PlaybackPositionTicks:0}}))});
+  });
+  for(const reason of ['existing','import','completion']){
+    const result=await run({...job,reason},{mode:'correct',path,dataDir:dir},()=>true,new AbortController().signal,dir);
+    assert.equal(result.rules.length,1);
+    assert.equal(result.rules[0].aliases.length,2);
+    assert.equal(result.rules[0].preferred,job.source);
+    assert.equal(result.written,0);
+  }
+  assert.deepEqual(db.prepare('SELECT * FROM watch_state').all(),before);
+});
+
+test('correct verifies a single fresh card before first import, never erases an existing episode',async t=>{
+ const {dir,path,db}=fixture(t);
+ db.exec("UPDATE watch_state SET position_ms=0 WHERE episode=9; DELETE FROM watch_state WHERE episode=9 AND origin='import'");
+ const series='a'.repeat(32);
+ t.mock.method(globalThis,'fetch',async url=>Response.json({Items:url.pathname==='/Items'?
+   [{Id:series,Type:'Series',ProviderIds:{Tmdb:101}}]:
+   [{SeriesId:series,Type:'Episode',ParentIndexNumber:2,IndexNumber:10,UserData:{Played:false,PlaybackPositionTicks:0}}]}));
+ const execute=()=>run({...job,reason:'completion',event:{source:job.source,ids,season:2,episode:9,at:job.at}},
+   {mode:'correct',path,dataDir:dir},()=>true,new AbortController().signal,dir);
+ const first=await execute();
+ assert.equal(first.rules.length,1);
+ assert.equal(first.rules[0].event.source,job.source);
+ db.exec("UPDATE watch_state SET position_ms=1 WHERE episode=9");
+ assert.deepEqual((await execute()).rules,[]);
+});

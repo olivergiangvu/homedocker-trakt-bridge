@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.4] — Stable, 2026-12-26
+
+- Opt-in Bridge-only correction of verified fresh first-play import echoes and coalescing of explicit duplicate Next Up hints; no AIOStreams code, SQLite writes, or route changes.
+- Includes v1.6.2 verified import projection and v1.6.3 read-only duplicate detection; these were intermediate candidates.
+- Preserves canonical Trakt history, playback, watched state, counts and watchlist; ambiguous evidence falls back to standard sync. Existing AIO-only cards may remain duplicated.
+- [Qualification, limitations and rollback](docs/releases/v1.6.4.md). Live correction of an actual eligible duplicate remains unobserved; automated correction fixtures and production operational checks passed.
+
+## [1.6.1] — 2026-12-25
+
+- Read-only identity safety update: legacy apply maps to shadow; keep AIO/session mounts read-only and retire the old writer. [Release notes](docs/releases/v1.6.1.md).
+
+
 All notable changes to HomeDocker Trakt Bridge are documented here.
 
 ## [1.6.0] - 2026-12-25

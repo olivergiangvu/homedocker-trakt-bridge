@@ -145,6 +145,10 @@ authorized client's approved NextUp-only route (requires explicit operator routi
 
 Read the [stable operator guide](STABLE-V1.4-OPERATIONS.md) before enabling or routing a Gateway. Historical R23D host-fencing experiments are archived, not bundled as claims of general kernel/boot-time enforcement.
 
+## Native read-only identity / Bridge import correction (v1.6.1–v1.6.4)
+
+This is a separate, opt-in path inside the Bridge process, not the HTTP Gateway. AIOStreams supplies read-only evidence and receives ordinary Watch State v2 imports. v1.6.4 may coalesce verified explicit Next Up hints or suppress a qualified fresh first-play alternate key only in the outgoing response; the canonical Trakt snapshot and existing watch/resume state are retained. It cannot mutate upstream SQLite or remove cards independently derived from existing rows. The native worker does not require a new listener, route, writer or scheduled scan. See [identity mode](identity-v160.md).
+
 ## Runtime boundary
 
 ```text

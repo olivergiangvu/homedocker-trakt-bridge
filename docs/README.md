@@ -1,6 +1,6 @@
 # HomeDocker Trakt Bridge documentation
 
-**Stable v1.5.0** — [Download / release](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.5.0)
+**Stable v1.6.4** — [Download / release](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.6.4)
 
 ## Start here
 
@@ -11,12 +11,13 @@
 | [Integrations](INTEGRATIONS.md) | Trackers and client compatibility |
 | [Operations](OPERATIONS.md) | Health, backup, updates and rollback |
 | [Troubleshooting](TROUBLESHOOTING.md) | Sync, resume, errors and Gateway |
+| [Read-only identity and correction](identity-v160.md) | Mode selection, prerequisite mounts, diagnostics and safe rollback |
 | [Architecture](ARCHITECTURE.md) | How the components fit together |
 | [Optional v1.5 Gateway/refresh](V1.5-INPLACE.md) | Advanced opt-in routing and refresh hints |
 
 ## Release and maintenance
 
-[Release notes v1.5.0](releases/v1.5.0.md) · [Changelog](../CHANGELOG.md) · [Security](../SECURITY.md) · [Contributing](../CONTRIBUTING.md)
+[v1.6.4 release and qualification](releases/v1.6.4.md) · [v1.6.1 read-only safety update](releases/v1.6.1.md) · [Changelog](../CHANGELOG.md) · [Security](../SECURITY.md) · [Contributing](../CONTRIBUTING.md)
 
 ## Historical / maintainer references
 

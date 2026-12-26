@@ -4,7 +4,7 @@ HomeDocker Trakt Bridge stores and processes credentials. Treat security issues 
 
 ## Supported versions
 
-During the pre-1.0 line, the latest published release is supported for production use. The immediately previous stable release is retained as the rollback baseline while an upgrade is being accepted.
+The current published Stable is supported for production use. The immediately previous stable release is retained as the rollback baseline while an upgrade is being accepted.
 
 ## Sensitive material
 
@@ -45,4 +45,4 @@ The supported production topology assumes:
 - backups include `bridge.db` and `BRIDGE_SECRET_KEY`
 - release images are pulled from the public GHCR package and long-lived production installs are preferably pinned by release tag or exact digest
 
-Do not expose port `7000` directly to the public Internet.
+Never grant Bridge write access to AIOStreams SQLite in the v1.6.1+ native identity deployment. Keep `/aio-data` and `/run/identity` read-only; keep legacy writers and timers retired. Do not expose port `7000` directly to the public Internet.
