@@ -38,7 +38,11 @@ For reproducible installs, a stable tag can be selected:
 TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.4
 ```
 
-or the immutable v1.6.4 digest recorded in the [versioned GitHub Release](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.6.4).
+or the immutable v1.6.4 digest verified in the [versioned GitHub Release](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.6.4):
+
+```env
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:20846943de9c737539d2df5f299a8ca27b909abac800eb80959e0697ca92a31b
+```
 
 For production, prefer the exact immutable digest shown in the selected published [GitHub Release](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases). A digest gives a stronger rollback and release-verification guarantee than a mutable tag. Changing the image for an existing production stack requires a qualified Bridge-only procedure, not an unscoped full-stack Compose update.
 
