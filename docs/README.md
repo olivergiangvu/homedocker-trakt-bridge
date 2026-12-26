@@ -1,6 +1,6 @@
 # HomeDocker Trakt Bridge documentation
 
-**Published Stable v1.6.1** — [Download / release](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.6.1)
+**Stable v1.6.4** — [Download / release](https://github.com/olivergiangvu/homedocker-trakt-bridge/releases/tag/v1.6.4)
 
 ## Start here
 
@@ -17,7 +17,7 @@
 
 ## Release and maintenance
 
-[v1.6.4 candidate and qualification](releases/v1.6.4.md) · [v1.6.1 read-only safety update](releases/v1.6.1.md) · [Changelog](../CHANGELOG.md) · [Security](../SECURITY.md) · [Contributing](../CONTRIBUTING.md)
+[v1.6.4 release and qualification](releases/v1.6.4.md) · [v1.6.1 read-only safety update](releases/v1.6.1.md) · [Changelog](../CHANGELOG.md) · [Security](../SECURITY.md) · [Contributing](../CONTRIBUTING.md)
 
 ## Historical / maintainer references
 

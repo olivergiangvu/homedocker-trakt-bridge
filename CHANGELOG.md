@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.6.4] — release candidate, 2026-12-26
+## [1.6.4] — Stable, 2026-12-26
 
 - Opt-in Bridge-only correction of verified fresh first-play import echoes and coalescing of explicit duplicate Next Up hints; no AIOStreams code, SQLite writes, or route changes.
 - Includes v1.6.2 verified import projection and v1.6.3 read-only duplicate detection; these were intermediate candidates.

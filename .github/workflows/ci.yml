@@ -451,3 +451,89 @@ jobs:
           printf '\n## Published artifact\n\n`%s`\n\nVersion-specific tag only; existing latest is unchanged.\n' "$digest" >> /tmp/v161-release.md
           echo "Verified $digest"
           gh release create v1.6.1 --target "$GITHUB_SHA" --title "HomeDocker Trakt Bridge v1.6.1 — Stable" --notes-file /tmp/v161-release.md --latest
+
+
+  publish_v164:
+    # Explicit one-version promotion after full main CI. Never deploy to HomeDocker.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'olivergiangvu/homedocker-trakt-bridge'
+    needs: test
+    concurrency:
+      group: trakt-bridge-v164-publication
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check exact accepted candidate and immutable release status
+        id: qualify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! grep -Fxq '  "version": "1.6.4",' package.json; then
+            echo 'Not v1.6.4; no publication.'
+            exit 0
+          fi
+          test -s docs/releases/v1.6.4.md
+          if gh release view v1.6.4 >/dev/null 2>&1; then
+            echo "Stable already exists; retain it."
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/v1.6.4 >/dev/null 2>&1; then
+            echo "Existing tag without release; stop for review."
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 origin 9ccbd6c66e84da1e0763f17445b42071e10c7862
+          git diff --exit-code FETCH_HEAD HEAD -- src package.json Dockerfile test scripts
+          grep -Fxq 'V164_OWNER_ACCEPTANCE=LIMITED_BRIDGE_ONLY_APPROVED' docs/releases/v1.6.4.md
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Build and smoke-test exact release image
+        if: steps.qualify.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --label org.opencontainers.image.version=1.6.4 --label org.opencontainers.image.revision="$GITHUB_SHA" -t ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.4 .
+          docker run -d --name bridge-release-check -p 127.0.0.1:17000:7000 -e PUBLIC_BASE_URL=http://127.0.0.1:17000 -e TRAKT_CLIENT_ID=test-client -e TRAKT_CLIENT_SECRET=test-secret -e BRIDGE_SECRET_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef -e ADMIN_KEY=abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789 -e PULL_IDENTITY_MODE=trakt ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.4
+          trap 'docker rm -f bridge-release-check >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:17000/health > /tmp/health-v164.json; then break; fi
+            sleep 1
+          done
+          grep -q '"version":"1.6.4"' /tmp/health-v164.json
+          test "$(curl -sS -o /tmp/ready-v164.json -w '%{http_code}' http://127.0.0.1:17000/readiness)" = 503
+          grep -q '"status":"setup_required"' /tmp/ready-v164.json
+          grep -q '"schemaVersion":1' /tmp/ready-v164.json
+      - name: Registry login
+        if: steps.qualify.outputs.publish == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish version-specific image and immutable GitHub release
+        if: steps.qualify.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          image=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.4
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo "Version-specific registry tag already exists; stop for review."
+            exit 1
+          fi
+          expected="$(docker image inspect "$image" --format '{{.Id}}')"
+          docker push "$image"
+          digest="$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')"
+          test -n "$digest"
+          [[ "$digest" == ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:* ]]
+          docker pull "$digest"
+          test "$(docker image inspect "$digest" --format '{{.Id}}')" = "$expected"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          cp docs/releases/v1.6.4.md /tmp/v164-release.md
+          printf '\n## Published artifact\n\n`%s`\n\nVersion-specific tag only; existing latest is unchanged.\n' "$digest" >> /tmp/v164-release.md
+          echo "Verified $digest"
+          printf '## v1.6.4 publication\n\n- Verified image: `%s`\n- Local image ID: `%s`\n- Released source: `%s`\n- Exact image ID after digest pull: PASS\n' "$digest" "$expected" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          gh release create v1.6.4 --target "$GITHUB_SHA" --title "HomeDocker Trakt Bridge v1.6.4 — Stable" --notes-file /tmp/v164-release.md --latest

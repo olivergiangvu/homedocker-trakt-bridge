@@ -227,4 +227,4 @@ The workflow:
 
 When `docs/releases/<tag>.md` exists, that versioned file is the canonical GitHub Release body. The workflow uses it both for a new release and to synchronize an existing release created with the tag. If no versioned notes file exists, GitHub-generated notes are used as the fallback.
 
-Do not create a stable tag until source/RC tests, compatibility checks, and the intended production configuration have been qualified. The exact published-digest production canary and deterministic rollback test happen after the tag is published because that immutable artifact does not exist beforehand.
+Do not create a stable tag until source/RC tests, compatibility checks, the intended production configuration and owner acceptance (including any explicitly accepted limitation) are documented. For v1.6.4, the version-specific promotion job requires the exact accepted runtime and tests, the owner's release approval, a green main CI, and a verified registry image. The exact published-digest production canary and deterministic rollback test happen after the tag is published because that immutable artifact does not exist beforehand.
