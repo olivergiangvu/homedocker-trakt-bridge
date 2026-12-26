@@ -45,7 +45,7 @@ cp compose.example.yml compose.yml
 Edit .env with your own Trakt app credentials, HTTPS origin and independent generated secrets. Set the image to the stable version explicitly:
 
 ```env
-TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge:1.6.4
+TRAKT_BRIDGE_IMAGE=ghcr.io/olivergiangvu/homedocker-trakt-bridge@sha256:20846943de9c737539d2df5f299a8ca27b909abac800eb80959e0697ca92a31b
 ```
 
 ```bash
@@ -55,7 +55,7 @@ docker compose up -d
 curl -fsS http://127.0.0.1:7000/health
 ```
 
-Follow [Setup](docs/SETUP.md) to configure HTTPS, connect Trakt and copy your profile's private addon manifest into AIOStreams. For reproducible production deployments, use the immutable digest in the v1.6.4 GitHub Release instead of the version tag.
+Follow [Setup](docs/SETUP.md) to configure HTTPS, connect Trakt and copy your profile's private addon manifest into AIOStreams. The example pins the verified immutable v1.6.4 digest; leave an existing production stack unchanged until a separate deployment is approved.
 
 ## Everyday use
 

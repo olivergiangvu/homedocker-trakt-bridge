@@ -17,6 +17,8 @@
 
 ## Release and maintenance
 
+[v1.6.4 release closeout](operations/v164-closeout.md) — publication, documentation, historical PR retirement and production freeze.
+
 [v1.6.4 release and qualification](releases/v1.6.4.md) · [v1.6.1 read-only safety update](releases/v1.6.1.md) · [Changelog](../CHANGELOG.md) · [Security](../SECURITY.md) · [Contributing](../CONTRIBUTING.md)
 
 ## Historical / maintainer references
