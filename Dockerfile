@@ -8,12 +8,12 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund
 
-FROM alpine:3.24.2@sha256:d56c381f961d307a21b3ca004cf1e3910f106644aefb1f43e654c8a56c4fd395 AS node-slim
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS node-slim
 RUN apk add --no-cache binutils
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 RUN strip --strip-unneeded /usr/local/bin/node
 
-FROM alpine:3.24.2@sha256:d56c381f961d307a21b3ca004cf1e3910f106644aefb1f43e654c8a56c4fd395
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk add --no-cache ca-certificates libstdc++ \
   && addgroup -g 1000 -S node \
   && adduser -u 1000 -S -G node -H -h /app node \
